@@ -376,6 +376,17 @@ the test tools locally with `requirements-dev.txt`; the image only installs `req
 
 `GET /api/health` answers `{"status": "ok"}` for the host's health checks and reveals nothing else.
 
+### Errors and dependencies
+
+- **Error tracking:** set `SENTRY_DSN` (a free Sentry project) and server errors are sent there, with no
+  personal data (no cookies, request bodies, IPs or usernames). Crashes in the web app are posted to
+  `POST /api/client-errors`, logged, and forwarded to Sentry too (a few per visitor per hour). A crashed page
+  shows "Something went wrong" with Try again / Go home instead of a blank screen, and unknown links get a
+  404 page.
+- **Dependabot** (`.github/dependabot.yml`) opens weekly grouped pull requests for Python and npm updates,
+  monthly ones for GitHub Actions and the Docker base images, and security fixes as soon as they're published.
+  CI tests each one.
+
 ### Speed
 
 - Home, Browse, the genre pages and `/featured` each read everything they need in **one transaction**

@@ -13,6 +13,7 @@ from app.db import open_database
 from app.migrations import migrate
 from app.monitor import install_monitor
 from app.email import ConsoleMailer, ResendMailer
+from app.errors import client_error_routes, init_error_tracking
 from app.passwords import BreachChecker
 from app.security import AuthGuard, TokenSigner
 from app.services.account_service import AccountService
@@ -94,6 +95,8 @@ def create_app(
     mailer=None,
 ) -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    if init_error_tracking():
+        logging.getLogger("replayd").info("Error tracking: Sentry")
 
     if db_path is None:
         config.check_production(config.DATABASE_URL)
@@ -170,6 +173,7 @@ def create_app(
 
     for service in services:
         app.include_router(service.routes())
+    app.include_router(client_error_routes())
     # Admin-only log of recent API requests (the Server Monitor page).
     app.state.request_log = install_monitor(app, auth)
     app.state.db = db

@@ -44,6 +44,9 @@ EMAIL_FROM = os.getenv("REPLAYD_EMAIL_FROM", "Replayd <onboarding@resend.dev>")
 # The site's public address, for links in emails (e.g. https://replayd.app). Defaults to the request's.
 PUBLIC_URL = os.getenv("REPLAYD_PUBLIC_URL", "")
 
+# Error tracking (optional): a Sentry project's DSN. Errors only, no personal data.
+SENTRY_DSN = os.getenv("SENTRY_DSN", "")
+
 # Refuse new passwords that appear in known data breaches (only a 5-character hash prefix is sent).
 CHECK_LEAKED_PASSWORDS = os.getenv("REPLAYD_CHECK_LEAKED_PASSWORDS", "1").lower() not in ("0", "false", "no")
 

@@ -7,6 +7,7 @@ import PlayerBar from "@/components/PlayerBar.jsx";
 import { usePlayer } from "@/player.jsx";
 import HomePage from "@/pages/HomePage.jsx";
 import { ListSkeleton } from "@/components/PageStates.jsx";
+import ErrorBoundary from "@/components/ErrorBoundary.jsx";
 
 // Home loads with the app; every other page is downloaded the first time someone opens it.
 const LoginPage = lazy(() => import("@/pages/LoginPage.jsx"));
@@ -19,6 +20,7 @@ const GenrePage = lazy(() => import("@/pages/GenrePage.jsx"));
 const PrivacyPage = lazy(() => import("@/pages/PrivacyPage.jsx"));
 const MonitorPage = lazy(() => import("@/pages/MonitorPage.jsx"));
 const ModerationPage = lazy(() => import("@/pages/ModerationPage.jsx"));
+const NotFoundPage = lazy(() => import("@/pages/NotFoundPage.jsx"));
 const emailPages = () => import("@/pages/EmailLinkPages.jsx");
 const ForgotPasswordPage = lazy(() => emailPages().then((m) => ({ default: m.ForgotPasswordPage })));
 const ResetPasswordPage = lazy(() => emailPages().then((m) => ({ default: m.ResetPasswordPage })));
@@ -49,6 +51,7 @@ export default function App() {
         }
       >
         <div key={pathname} className="page-in">
+        <ErrorBoundary resetKey={pathname}>
         <Suspense fallback={<ListSkeleton />}>
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -94,9 +97,10 @@ export default function App() {
               </RequireAdmin>
             }
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
         </Suspense>
+        </ErrorBoundary>
         </div>
       </main>
       {!bare && <PlayerBar />}
