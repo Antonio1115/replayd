@@ -67,6 +67,10 @@ export default function PrivacyPage() {
           averages.
         </p>
         <p>
+          <strong>Blocking:</strong> if you block someone, you and they can't see each other's profile, reviews or
+          activity. They aren't told.
+        </p>
+        <p>
           <strong>Reports:</strong> if you report a review or account, admins see your username with the report so
           they can follow up. The person you reported doesn't. Admins can hide reviews and suspend accounts that
           break the rules, and every such action is logged.

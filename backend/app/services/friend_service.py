@@ -7,6 +7,7 @@ from app.db import utc_now
 from app.security import CurrentUser
 from app.services.base import Service
 from app.services.lastfm_service import LastfmService
+from app.services.privacy import block_state
 from app.services.profile_service import ProfileService
 
 SCROBBLES_PER_FRIEND = 10  # so one heavy listener doesn't fill the whole feed
@@ -87,6 +88,10 @@ class FriendService(Service):
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can't add yourself as a friend")
         return target_id
 
+    def remove_friendship(self, conn: sqlite3.Connection, a: int, b: int) -> None:
+        """Called by the Block service: ends a friendship or pending request between the two."""
+        conn.execute("DELETE FROM friendships WHERE user_low = ? AND user_high = ?", pair(a, b))
+
     def _people(self, conn: sqlite3.Connection, rows: list[sqlite3.Row]) -> list[dict]:
         urls = self.profiles.avatar_urls(conn, [r["user_id"] for r in rows])
         return [{**dict(r), "avatar_url": urls.get(r["user_id"])} for r in rows]
@@ -163,6 +168,8 @@ class FriendService(Service):
             """Send a friend request. If they already sent you one, this accepts it instead."""
             with self.db.connect() as conn:
                 target = self._target(conn, username, user)
+                if block_state(conn, user.id, target) != "none":
+                    raise HTTPException(status.HTTP_403_FORBIDDEN, "You can't add this account as a friend")
                 current = friendship_status(conn, user.id, target)
                 if current == "incoming":
                     conn.execute(

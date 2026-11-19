@@ -4,7 +4,37 @@ A user's reviews, Top 4, bio and follower lists are visible to:
   * everyone, if their profile is public (the default);
   * themselves and their friends, if their profile is private.
 Ratings from private profiles still count, anonymously, toward album averages.
+
+Blocking hides two people from each other completely, whichever of them blocked the other.
 """
+
+
+def not_blocked_sql(person_col: str) -> str:
+    """SQL that is true unless the viewer and `person_col` have blocked each other (either way).
+    Takes two `?` parameters, both the viewer's user id: use `block_params`."""
+    return (
+        "NOT EXISTS (SELECT 1 FROM blocks bk WHERE "
+        f"(bk.blocker_id = ? AND bk.blocked_id = {person_col}) OR (bk.blocker_id = {person_col} AND bk.blocked_id = ?))"
+    )
+
+
+def block_params(viewer) -> tuple:
+    viewer_id = viewer.id if viewer is not None else None
+    return (viewer_id, viewer_id)
+
+
+def block_state(conn, viewer_id: int | None, other_id: int) -> str:
+    """"none", "blocked" (the viewer blocked them) or "blocked_by" (they blocked the viewer)."""
+    if viewer_id is None or viewer_id == other_id:
+        return "none"
+    rows = conn.execute(
+        "SELECT blocker_id FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)",
+        (viewer_id, other_id, other_id, viewer_id),
+    ).fetchall()
+    blockers = {r["blocker_id"] for r in rows}
+    if viewer_id in blockers:
+        return "blocked"
+    return "blocked_by" if blockers else "none"
 
 
 def visible_author_sql(author_col: str) -> str:
@@ -25,14 +55,15 @@ def viewer_params(viewer) -> tuple:
 
 def visible_review_sql(review: str = "r") -> str:
     """SQL that is true when the viewer may see this review: it isn't hidden by moderators (authors
-    still see their own), its author isn't suspended, and the author's privacy settings allow it.
-    Takes four `?` parameters: use `review_params(viewer)`."""
+    still see their own), its author isn't suspended, the author's privacy settings allow it, and
+    neither has blocked the other. Takes six `?` parameters: use `review_params(viewer)`."""
     return (
         f"({review}.hidden_at IS NULL OR {review}.user_id = ?)"
         f" AND EXISTS (SELECT 1 FROM users mu WHERE mu.id = {review}.user_id AND mu.suspended_at IS NULL)"
         f" AND {visible_author_sql(f'{review}.user_id')}"
+        f" AND {not_blocked_sql(f'{review}.user_id')}"
     )
 
 
 def review_params(viewer) -> tuple:
-    return (viewer.id if viewer is not None else None, *viewer_params(viewer))
+    return (viewer.id if viewer is not None else None, *viewer_params(viewer), *block_params(viewer))

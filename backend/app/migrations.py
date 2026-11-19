@@ -44,6 +44,13 @@ MIGRATIONS: list[Migration] = [
     Migration("0001", "Baseline: every table as of the move to versioned migrations", baseline=True),
     Migration("0002", "Reviews can be edited: remember when", lambda conn: conn.execute(
         "ALTER TABLE reviews ADD COLUMN edited_at TEXT")),
+    Migration("0003", "Blocking (owned by the Block service)", lambda conn: conn.execute(
+        """CREATE TABLE blocks (
+               blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+               blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+               created_at TEXT NOT NULL,
+               PRIMARY KEY (blocker_id, blocked_id)
+           )""")),
 ]
 
 
