@@ -1,21 +1,28 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { RequireAdmin, RequireAuth, useAuth } from "@/auth.jsx";
 import TopBar from "@/components/TopBar.jsx";
 import BottomNav from "@/components/BottomNav.jsx";
 import PlayerBar from "@/components/PlayerBar.jsx";
 import { usePlayer } from "@/player.jsx";
-import LoginPage from "@/pages/LoginPage.jsx";
 import HomePage from "@/pages/HomePage.jsx";
-import SearchPage from "@/pages/SearchPage.jsx";
-import ItemPage from "@/pages/ItemPage.jsx";
-import ProfilePage from "@/pages/ProfilePage.jsx";
-import EditProfilePage from "@/pages/EditProfilePage.jsx";
-import FriendsPage from "@/pages/FriendsPage.jsx";
-import GenrePage from "@/pages/GenrePage.jsx";
-import PrivacyPage from "@/pages/PrivacyPage.jsx";
-import MonitorPage from "@/pages/MonitorPage.jsx";
-import ModerationPage from "@/pages/ModerationPage.jsx";
-import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "@/pages/EmailLinkPages.jsx";
+import { ListSkeleton } from "@/components/PageStates.jsx";
+
+// Home loads with the app; every other page is downloaded the first time someone opens it.
+const LoginPage = lazy(() => import("@/pages/LoginPage.jsx"));
+const SearchPage = lazy(() => import("@/pages/SearchPage.jsx"));
+const ItemPage = lazy(() => import("@/pages/ItemPage.jsx"));
+const ProfilePage = lazy(() => import("@/pages/ProfilePage.jsx"));
+const EditProfilePage = lazy(() => import("@/pages/EditProfilePage.jsx"));
+const FriendsPage = lazy(() => import("@/pages/FriendsPage.jsx"));
+const GenrePage = lazy(() => import("@/pages/GenrePage.jsx"));
+const PrivacyPage = lazy(() => import("@/pages/PrivacyPage.jsx"));
+const MonitorPage = lazy(() => import("@/pages/MonitorPage.jsx"));
+const ModerationPage = lazy(() => import("@/pages/ModerationPage.jsx"));
+const emailPages = () => import("@/pages/EmailLinkPages.jsx");
+const ForgotPasswordPage = lazy(() => emailPages().then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => emailPages().then((m) => ({ default: m.ResetPasswordPage })));
+const VerifyEmailPage = lazy(() => emailPages().then((m) => ({ default: m.VerifyEmailPage })));
 
 // Pages shown on their own, without the top bar, player and tabs.
 const BARE_PAGES = ["/login", "/forgot-password", "/reset-password", "/verify-email"];
@@ -42,6 +49,7 @@ export default function App() {
         }
       >
         <div key={pathname} className="page-in">
+        <Suspense fallback={<ListSkeleton />}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -88,6 +96,7 @@ export default function App() {
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
         </div>
       </main>
       {!bare && <PlayerBar />}

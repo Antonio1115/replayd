@@ -376,6 +376,18 @@ the test tools locally with `requirements-dev.txt`; the image only installs `req
 
 `GET /api/health` answers `{"status": "ok"}` for the host's health checks and reveals nothing else.
 
+### Speed
+
+- Home, Browse, the genre pages and `/featured` each read everything they need in **one transaction**
+  (one query for all the featured lists), instead of one per shelf. On a remote database like Neon each
+  transaction is a network round trip, so Home went from 25 round trips to 1.
+- Those pages are also kept in memory for a minute. New charts and any rating change clear them, so a new
+  rating shows up on the next load.
+- Responses over 1 KB are gzipped. Built files under `/assets/` have a content hash in their name and are
+  cached by browsers for a year; the page itself (`index.html`) is checked on every visit.
+- The frontend loads Home with the app and every other page on first use (`React.lazy`), and the QR-code
+  library only when someone sets up two-factor login.
+
 ### Preloaded music and the Home page
 
 The Music Catalog loads the bundled classics from

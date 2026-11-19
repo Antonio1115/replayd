@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -44,7 +45,8 @@ def _mount_frontend(app: FastAPI, dist: Path) -> None:
         candidate = (dist / full_path).resolve()
         if full_path and candidate.is_file() and dist_root in candidate.parents:
             return FileResponse(candidate)
-        return FileResponse(index)
+        # The page itself is checked for a new version on every visit; the files it loads are cached.
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
 
 # Browsers enforce these on every page: no framing by other sites (clickjacking), no guessing content
@@ -72,6 +74,10 @@ def install_security_headers(app: FastAPI) -> None:
             if name == "Content-Security-Policy" and request.url.path.startswith(("/docs", "/redoc")):
                 continue
             response.headers.setdefault(name, value)
+        # Built files have a content hash in their name (index-3fa2b1.js), so a new build gets new names
+        # and browsers can keep these forever.
+        if request.url.path.startswith("/assets/") and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         if request.url.scheme == "https":  # tell browsers to always use HTTPS for this site
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
@@ -168,6 +174,7 @@ def create_app(
     app.state.request_log = install_monitor(app, auth)
     app.state.db = db
     install_security_headers(app)
+    app.add_middleware(GZipMiddleware, minimum_size=1000)  # JSON and built files, when the browser accepts it
 
     @app.get("/api/health", tags=["health"])
     async def health():
