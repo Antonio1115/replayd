@@ -51,6 +51,10 @@ MIGRATIONS: list[Migration] = [
                created_at TEXT NOT NULL,
                PRIMARY KEY (blocker_id, blocked_id)
            )""")),
+    Migration("0004", "Sessions remember the device and when they were last used", lambda conn: (
+        conn.execute("ALTER TABLE sessions ADD COLUMN device TEXT NOT NULL DEFAULT ''"),
+        conn.execute("ALTER TABLE sessions ADD COLUMN last_seen_at TEXT"),
+    )),
 ]
 
 
