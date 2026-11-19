@@ -3,6 +3,7 @@
     python -m app.manage make-admin <username>
     python -m app.manage remove-admin <username>
     python -m app.manage list-admins
+    python -m app.manage migrations     (which database migrations have run)
 
 These change the database directly, so only whoever runs the server can use them. The user has to
 log out and back in for a change to take effect, because the admin flag is stored in the login token.
@@ -13,6 +14,7 @@ import sys
 
 from app import config
 from app.db import open_database
+from app.migrations import MIGRATIONS, applied
 from app.services.auth_service import ensure_users_table, list_admins, set_admin
 
 
@@ -23,9 +25,16 @@ def main(argv: list[str] | None = None) -> int:
         command = commands.add_parser(name, help=help_text)
         command.add_argument("username")
     commands.add_parser("list-admins", help="show all admin accounts")
+    commands.add_parser("migrations", help="show which database migrations have run")
     args = parser.parse_args(argv)
 
     db = open_database(config.DATABASE_URL or config.DB_PATH)
+    if args.command == "migrations":
+        done = applied(db)
+        for m in MIGRATIONS:
+            status = f"applied {done[m.version]}" if m.version in done else "pending (runs when the server starts)"
+            print(f"{m.version}  {status:<40}  {m.description}")
+        return 0
     ensure_users_table(db)
 
     if args.command == "list-admins":

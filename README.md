@@ -86,6 +86,18 @@ don't need network access.
 
 To reset local data, stop the server and delete `backend/replayd_cs.db`.
 
+### Database migrations
+
+Changes to the database's structure are numbered migrations in `backend/app/migrations.py`. On startup the
+server applies the ones a database hasn't had yet, in order, each in its own transaction, and records them
+in `schema_migrations`. So every database (your local file, the Neon dev branch, production) ends up the
+same, and each change runs exactly once. On Postgres an advisory lock makes sure that only one server
+instance migrates at a time.
+
+Migration 0001 is the baseline: the tables each service's `init_schema()` created when migrations were
+introduced. Those methods are frozen now, so to change the schema, add a migration at the end of the list
+(the file explains how). See what has run with `python -m app.manage migrations`.
+
 ### Database: SQLite locally, PostgreSQL when deployed
 
 With no `DATABASE_URL`, the server uses a SQLite file, so there's nothing to install for local work. Set
@@ -228,6 +240,7 @@ with the venv active:
 python -m app.manage make-admin <username>
 python -m app.manage remove-admin <username>
 python -m app.manage list-admins
+python -m app.manage migrations
 ```
 
 Admin access is stored on each account (the `is_admin` column in `users`) and checked on every request,
