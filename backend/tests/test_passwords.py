@@ -42,9 +42,9 @@ def test_signup_refuses_breached_passwords(tmp_path):
     checker = BreachChecker(transport=fake_pwned([]))
     app = create_app(db_path=tmp_path / "t.db", secret="s", preload_charts=False, breaches=checker)
     with TestClient(app) as c:
-        refused = c.post("/api/auth/register", json={"username": "alice", "password": LEAKED})
+        refused = c.post("/api/auth/register", json={"accept_terms": True, "username": "alice", "password": LEAKED})
         assert refused.status_code == 422 and "data breach" in refused.json()["detail"]
-        assert c.post("/api/auth/register", json={"username": "alice", "password": "unique-pass-4821"}).status_code == 201
+        assert c.post("/api/auth/register", json={"accept_terms": True, "username": "alice", "password": "unique-pass-4821"}).status_code == 201
 
 
 def test_change_password_ends_other_sessions(client):

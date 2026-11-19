@@ -37,6 +37,8 @@ SIGNUPS_PER_COMPUTER = 10  # per hour
 class Credentials(BaseModel):
     username: str = Field(min_length=3, max_length=20)
     password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=128)
+    # "I'm 13 or older and agree to the Terms and Privacy Policy", ticked on the sign-up form.
+    accept_terms: bool = False
 
 
 class PasswordChange(BaseModel):
@@ -228,7 +230,11 @@ class AuthService(Service):
 
     # ---- actions -----------------------------------------------------------------------
 
-    def register(self, username: str, password: str, request: Request, response: Response) -> dict:
+    def register(
+        self, username: str, password: str, request: Request, response: Response, accept_terms: bool = False
+    ) -> dict:
+        if not accept_terms:
+            raise HTTPException(422, "Please confirm you're 13 or older and agree to the Terms of Service.")
         ip = client_ip(request)
         if wait := self.signups.retry_after(ip):
             raise HTTPException(429, "Too many new accounts from this computer. Try again later.",
@@ -240,8 +246,8 @@ class AuthService(Service):
         try:
             with self.db.connect() as conn:
                 user_id = conn.execute(
-                    "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?) RETURNING id",
-                    (username, hash_password(password), created_at),
+                    "INSERT INTO users (username, password_hash, created_at, terms_accepted_at) VALUES (?, ?, ?, ?) RETURNING id",
+                    (username, hash_password(password), created_at, created_at),
                 ).fetchone()["id"]
                 # Same transaction: the account and its profile exist together or not at all.
                 self.profiles.create_profile(conn, user_id, username, created_at)
@@ -463,7 +469,7 @@ class AuthService(Service):
 
         @api.post("/register", status_code=status.HTTP_201_CREATED)
         def register(creds: Credentials, request: Request, response: Response):
-            return self.register(creds.username, creds.password, request, response)
+            return self.register(creds.username, creds.password, request, response, creds.accept_terms)
 
         @api.post("/login")
         def login(creds: LoginRequest, request: Request, response: Response):
