@@ -80,6 +80,10 @@ export const api = {
 
   feed: () => request("/feed"),
 
+  notifications: () => request("/notifications"),
+  unreadNotifications: () => request("/notifications/unread-count"),
+  markNotificationsRead: () => request("/notifications/read", { method: "POST" }),
+
   listProfiles: (q = "") => request(`/profiles?q=${enc(q)}`),
   getProfile: (username) => request(`/profiles/${enc(username)}`),
   privacy: () => request("/profiles/me/privacy"),

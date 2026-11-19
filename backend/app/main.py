@@ -27,6 +27,7 @@ from app.services.friend_service import FriendService
 from app.services.lastfm_client import LastfmClient
 from app.services.lastfm_service import LastfmService
 from app.services.moderation_service import ModerationService
+from app.services.notification_service import NotificationService
 from app.services.itunes_client import ITunesClient
 from app.services.profile_service import ProfileService
 from app.services.review_service import ReviewService
@@ -119,16 +120,17 @@ def create_app(
     activity = ActivityService(db, auth, catalog=catalog)
     lastfm = lastfm or LastfmClient(config.LASTFM_API_KEY, config.LASTFM_SHARED_SECRET)
     lastfm_service = LastfmService(db, auth, client=lastfm, signer=auth.signer)
-    profiles = ProfileService(db, auth, activity=activity)
+    notifications = NotificationService(db, auth)
+    profiles = ProfileService(db, auth, activity=activity, notifications=notifications)
     activity.profiles = profiles  # each calls the other: Top 4 activity, and the listening-sharing switch
     breaches = breaches or BreachChecker(enabled=config.CHECK_LEAKED_PASSWORDS)
     accounts = AuthService(db, auth, profiles=profiles, admin=admin, breaches=breaches)
-    friends = FriendService(db, auth, profiles=profiles, lastfm=lastfm_service)
+    friends = FriendService(db, auth, profiles=profiles, lastfm=lastfm_service, notifications=notifications)
     if mailer is None:
         mailer = ResendMailer(config.RESEND_API_KEY, config.EMAIL_FROM) if config.RESEND_API_KEY else ConsoleMailer()
         if config.IS_PRODUCTION and not mailer.delivers:
             logging.getLogger("replayd").warning("RESEND_API_KEY isn't set: emails (password resets) only go to the log")
-    reviews = ReviewService(db, auth, catalog=catalog, profiles=profiles)
+    reviews = ReviewService(db, auth, catalog=catalog, profiles=profiles, notifications=notifications)
     # Listed in table-dependency order: Postgres only creates a table once the tables it references
     # exist (users first, then catalog_items, then everything that points at them).
     services = [
@@ -144,6 +146,7 @@ def create_app(
         ModerationService(db, auth, reviews=reviews, accounts=accounts, profiles=profiles, catalog=catalog),
         BlockService(db, auth, profiles=profiles, friends=friends),
         EmailService(db, auth, accounts=accounts, mailer=mailer),
+        notifications,
     ]
     migrate(db, services)  # creates the tables on a new database, then applies any newer migrations
     for service in services:  # starting data, once every table exists

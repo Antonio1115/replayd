@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useNavItems } from "@/components/BottomNav.jsx";
 import UserAvatar from "@/components/UserAvatar.jsx";
 import ThemeToggle from "@/components/ThemeToggle.jsx";
+import NotificationBell from "@/components/NotificationBell.jsx";
 
 export default function TopBar() {
   const { user, logout, avatarUrl } = useAuth();
@@ -59,6 +60,7 @@ export default function TopBar() {
 
         <div className="ml-auto flex items-center gap-1">
           <ThemeToggle />
+          <NotificationBell />
           {user ? (
             <>
               <Button

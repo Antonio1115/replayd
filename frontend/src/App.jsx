@@ -23,6 +23,7 @@ const MonitorPage = lazy(() => import("@/pages/MonitorPage.jsx"));
 const ModerationPage = lazy(() => import("@/pages/ModerationPage.jsx"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage.jsx"));
 const TermsPage = lazy(() => import("@/pages/TermsPage.jsx"));
+const NotificationsPage = lazy(() => import("@/pages/NotificationsPage.jsx"));
 const emailPages = () => import("@/pages/EmailLinkPages.jsx");
 const ForgotPasswordPage = lazy(() => emailPages().then((m) => ({ default: m.ForgotPasswordPage })));
 const ResetPasswordPage = lazy(() => emailPages().then((m) => ({ default: m.ResetPasswordPage })));
@@ -73,6 +74,14 @@ export default function App() {
             element={
               <RequireAuth>
                 <EditProfilePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <RequireAuth>
+                <NotificationsPage />
               </RequireAuth>
             }
           />

@@ -94,8 +94,9 @@ class ProfileUpdate(BaseModel):
 class ProfileService(Service):
     name = "profile"
 
-    def __init__(self, *args, activity=None, **kwargs):
+    def __init__(self, *args, activity=None, notifications=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.notifications = notifications  # tells people about new followers
         # Direct dependency: adding an album to your Top 4 is recorded as friend activity.
         self.activity = activity
 
@@ -413,10 +414,12 @@ class ProfileService(Service):
                     raise HTTPException(400, "You cannot follow yourself")
                 if block_state(conn, user.id, target["user_id"]) != "none":
                     raise HTTPException(status.HTTP_403_FORBIDDEN, "You can't follow this account")
-                conn.execute(
+                added = conn.execute(
                     "INSERT INTO follows (follower_id, followee_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
                     (user.id, target["user_id"], utc_now()),
-                )
+                ).rowcount
+                if added and self.notifications:
+                    self.notifications.notify(conn, target["user_id"], "follow", user.id)
                 # The follower's feed is a query over follows + reviews, so it is up to date immediately.
                 return self._serialize(conn, self._get_row(conn, username), user)
 
@@ -427,6 +430,8 @@ class ProfileService(Service):
                 conn.execute(
                     "DELETE FROM follows WHERE follower_id = ? AND followee_id = ?", (user.id, target["user_id"])
                 )
+                if self.notifications:
+                    self.notifications.unnotify(conn, target["user_id"], "follow", user.id)
                 return self._serialize(conn, self._get_row(conn, username), user)
 
         return api

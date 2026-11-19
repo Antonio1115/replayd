@@ -15,8 +15,8 @@ To change the schema, add a migration at the end of MIGRATIONS:
         "ALTER TABLE reviews ADD COLUMN edited_at TEXT")),
 
 `up` gets a connection inside a transaction (shared with recording the migration, so a failure leaves
-nothing half-done), and write SQL that works on both SQLite and PostgreSQL, using `ddl()` for the
-`{id}`, `{blob}` and `{real}` types. Never edit or renumber a migration once it has been merged.
+nothing half-done), and write SQL that works on both SQLite and PostgreSQL, using `ddl(conn, sql)` for
+the `{id}`, `{blob}` and `{real}` types. Never edit or renumber a migration once it has been merged.
 """
 
 import logging
@@ -24,12 +24,19 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable
 
-from app.db import utc_now
+import sqlite3
+
+from app.db import DDL_TOKENS, utc_now
 
 log = logging.getLogger("replayd.migrations")
 
 # Any fixed number: Postgres advisory locks are identified by a 64-bit key.
 _LOCK_KEY = 5_319_2026
+
+
+def ddl(conn, sql: str) -> str:
+    """Fill in `{id}`, `{blob}` and `{real}` with this database's column types."""
+    return sql.format(**DDL_TOKENS["sqlite" if isinstance(conn, sqlite3.Connection) else "postgres"])
 
 
 @dataclass(frozen=True)
@@ -102,6 +109,19 @@ MIGRATIONS: list[Migration] = [
                )"""
         ),
         conn.execute("CREATE INDEX idx_review_likes_user ON review_likes (user_id)"),
+    )),
+    Migration("0009", "Notifications (owned by the Notification service)", lambda conn: (
+        conn.execute(ddl(conn,
+            """CREATE TABLE notifications (
+                   id         {id},
+                   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                   kind       TEXT NOT NULL CHECK (kind IN ('follow', 'friend_request', 'friend_accept', 'like')),
+                   actor_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                   review_id  INTEGER REFERENCES reviews(id) ON DELETE CASCADE,
+                   created_at TEXT NOT NULL,
+                   read_at    TEXT
+               )""")),
+        conn.execute("CREATE INDEX idx_notifications_user ON notifications (user_id, created_at)"),
     )),
 ]
 
