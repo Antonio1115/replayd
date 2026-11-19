@@ -251,6 +251,12 @@ so a change takes effect immediately.
 - **Passwords** are hashed with PBKDF2-SHA256 at 600,000 rounds (OWASP's current recommendation), with a
   random salt. The round count is stored with each hash, so older, weaker hashes are re-hashed the next
   time that user logs in. New passwords need at least 8 characters and can't match the username.
+- **Breached passwords are refused** at sign-up and when changing a password, using Have I Been Pwned's
+  Pwned Passwords range API (`app/passwords.py`). Only the first 5 characters of the password's SHA-1 are
+  sent, and if the service is down the check is skipped. Turn it off with
+  `REPLAYD_CHECK_LEAKED_PASSWORDS=0` (the tests never call it).
+- **Change password** (Settings → Password, `PUT /api/auth/password`) needs the current password and
+  logs out every other device.
 - **Sessions are stored on the server.** Logging in creates a row in `sessions` that holds only a SHA-256
   hash of a random session id, so a leaked database can't be used to log in. The browser gets an
   `HttpOnly`, `SameSite=Lax` cookie (and `Secure` over HTTPS) holding a signed token that names the
