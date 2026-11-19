@@ -73,7 +73,9 @@ export const api = {
   updateReview: (id, change) => request(`/reviews/${id}`, { method: "PUT", body: change }),
   deleteReview: (id) => request(`/reviews/${id}`, { method: "DELETE" }),
   recentReviews: () => request("/reviews/recent"),
-  itemReviews: (itemId) => request(`/reviews/item/${enc(itemId)}`),
+  itemReviews: (itemId, sort = "recent") => request(`/reviews/item/${enc(itemId)}?sort=${sort}`),
+  likeReview: (id) => request(`/reviews/${id}/like`, { method: "POST" }),
+  unlikeReview: (id) => request(`/reviews/${id}/like`, { method: "DELETE" }),
   userReviews: (username) => request(`/reviews/user/${enc(username)}`),
 
   feed: () => request("/feed"),

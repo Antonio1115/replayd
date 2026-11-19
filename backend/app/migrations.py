@@ -92,6 +92,17 @@ MIGRATIONS: list[Migration] = [
     )),
     Migration("0007", "Remember when each account accepted the Terms", lambda conn: conn.execute(
         "ALTER TABLE users ADD COLUMN terms_accepted_at TEXT")),
+    Migration("0008", "Likes on reviews (owned by the Review service)", lambda conn: (
+        conn.execute(
+            """CREATE TABLE review_likes (
+                   review_id  INTEGER NOT NULL REFERENCES reviews(id) ON DELETE CASCADE,
+                   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                   created_at TEXT NOT NULL,
+                   PRIMARY KEY (review_id, user_id)
+               )"""
+        ),
+        conn.execute("CREATE INDEX idx_review_likes_user ON review_likes (user_id)"),
+    )),
 ]
 
 

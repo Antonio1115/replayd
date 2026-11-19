@@ -321,6 +321,13 @@ so a change takes effect immediately.
 - The **Privacy Policy** page (`/privacy`) explains all of this in plain language and is linked from
   sign-up and Settings. Have it reviewed before a public launch.
 
+### Likes
+
+The heart under a review likes it (not your own, and only reviews you can see). Review responses include
+`like_count` and `liked_by_me`. Album pages can sort their reviews by **Popular** (most liked first) as
+well as Recent (`GET /api/reviews/item/{id}?sort=popular`). Likes live in `review_likes`, owned by the
+Review service; deleting a review or an account removes its likes.
+
 ### Blocking
 
 From the "…" menu on a profile, **Block** hides two people from each other completely: neither sees the

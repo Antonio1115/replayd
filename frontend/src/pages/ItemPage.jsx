@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import AlbumArt from "@/components/AlbumArt.jsx";
 import ItemShelf from "@/components/ItemShelf.jsx";
@@ -53,6 +54,7 @@ export default function ItemPage() {
   const navigate = useNavigate();
   const [item, setItem] = useState(null);
   const [reviews, setReviews] = useState([]);
+  const [sort, setSort] = useState("recent");
   const [error, setError] = useState("");
   const [rating, setRating] = useState(0);
   const [body, setBody] = useState("");
@@ -77,6 +79,7 @@ export default function ItemPage() {
     setItem(null);
     setError("");
     setReviews([]);
+    setSort("recent");
     setMoreByArtist(null);
     setRating(0);
     setBody("");
@@ -325,12 +328,28 @@ export default function ItemPage() {
             )}
 
             <div className="grid content-start gap-3">
-              <h2 className="text-lg font-bold tracking-tight">
-                User Reviews
-                {reviews.length > 0 && (
-                  <span className="ml-2 text-sm font-normal text-muted-foreground">{reviews.length}</span>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-lg font-bold tracking-tight">
+                  User Reviews
+                  {reviews.length > 0 && (
+                    <span className="ml-2 text-sm font-normal text-muted-foreground">{reviews.length}</span>
+                  )}
+                </h2>
+                {reviews.length > 1 && (
+                  <Tabs
+                    value={sort}
+                    onValueChange={(next) => {
+                      setSort(next);
+                      api.itemReviews(itemId, next).then(setReviews).catch(() => {});
+                    }}
+                  >
+                    <TabsList>
+                      <TabsTrigger value="recent" className="px-3">Recent</TabsTrigger>
+                      <TabsTrigger value="popular" className="px-3">Popular</TabsTrigger>
+                    </TabsList>
+                  </Tabs>
                 )}
-              </h2>
+              </div>
               {reviews.length === 0 && <EmptyState icon={MessageSquare}>No reviews yet. Be the first!</EmptyState>}
               {reviews.map((review) => (
                 <ReviewCard key={review.id} review={review} showItem={false} />
