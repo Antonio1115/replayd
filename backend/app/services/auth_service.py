@@ -376,6 +376,17 @@ class AuthService(Service):
                 raise HTTPException(status.HTTP_403_FORBIDDEN, "That code isn't right")
             return {"recovery_codes": self._new_recovery_codes(conn, user.id)}
 
+    # ---- called directly by the Email service (password reset) --------------------------
+
+    def check_new_password(self, username: str, password: str) -> None:
+        self._check_new_password(username, password)
+
+    @staticmethod
+    def set_password(conn, user_id: int, password: str) -> None:
+        """New password, and every session ends (a reset usually means someone else might be in)."""
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(password), user_id))
+        conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+
     def _check_new_password(self, username: str, password: str) -> None:
         if password.lower() == username.lower():
             raise HTTPException(422, "Password can't be the same as your username")

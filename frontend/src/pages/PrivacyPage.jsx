@@ -35,6 +35,10 @@ export default function PrivacyPage() {
           password, and nobody can turn the hash back into it.
         </p>
         <p>
+          <strong>Your email (optional):</strong> if you add one in Settings, it's only used to send you a link to
+          confirm it and to reset your password. It's never shown to other people.
+        </p>
+        <p>
           <strong>Your profile:</strong> display name, bio, profile picture, Top 4 albums and privacy settings.
         </p>
         <p>

@@ -257,6 +257,12 @@ so a change takes effect immediately.
   `REPLAYD_CHECK_LEAKED_PASSWORDS=0` (the tests never call it).
 - **Change password** (Settings → Password, `PUT /api/auth/password`) needs the current password and
   logs out every other device.
+- **Email and password reset** (Settings → Email, and "Forgot password?" on the login page). An email is
+  optional and only used for this. Adding one sends a confirmation link (24 h); only a confirmed address can
+  get a reset link (1 h). Links are single-use random tokens stored as hashes. "Forgot password" answers the
+  same whether or not the address exists, and a reset ends every session. Mail is sent through Resend when
+  `RESEND_API_KEY` is set (`REPLAYD_EMAIL_FROM` for the sender, `REPLAYD_PUBLIC_URL` for links); without
+  it, emails are written to the server log, which is fine for local work.
 - **Two-factor login** (Settings → Two-factor login): codes from an authenticator app (TOTP, RFC 6238,
   in `app/totp.py`), confirmed with a code before it's switched on, plus 10 one-time recovery codes (stored
   as hashes). With it on, `POST /api/auth/login` returns a 5-minute challenge instead of a session, and
