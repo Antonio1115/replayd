@@ -52,6 +52,8 @@ export const api = {
   tracks: (itemId) => request(`/catalog/items/${enc(itemId)}/tracks`),
 
   submitReview: (review) => request("/reviews", { method: "POST", body: review }),
+  updateReview: (id, change) => request(`/reviews/${id}`, { method: "PUT", body: change }),
+  deleteReview: (id) => request(`/reviews/${id}`, { method: "DELETE" }),
   recentReviews: () => request("/reviews/recent"),
   itemReviews: (itemId) => request(`/reviews/item/${enc(itemId)}`),
   userReviews: (username) => request(`/reviews/user/${enc(username)}`),

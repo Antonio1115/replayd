@@ -12,6 +12,8 @@ import UserAvatar from "@/components/UserAvatar.jsx";
 export default function ReviewCard({ review: initial, showItem = true, showUser = true }) {
   // Moderator actions return the updated review, so the card reflects them straight away.
   const [review, setReview] = useState(initial);
+  const [deleted, setDeleted] = useState(false);
+  if (deleted) return null;
   return (
     <Card size="sm" className={review.hidden ? "h-full opacity-70" : "h-full"}>
       <CardContent className="flex gap-3">
@@ -37,8 +39,16 @@ export default function ReviewCard({ review: initial, showItem = true, showUser 
               <span />
             )}
             <div className="flex shrink-0 items-center gap-1">
-              <time className="text-xs text-muted-foreground">{formatDate(review.created_at)}</time>
-              <ReviewMenu review={review} onChange={(updated) => setReview((r) => ({ ...r, hidden: updated.hidden }))} className="-my-1 -mr-1.5" />
+              <time className="text-xs text-muted-foreground" title={review.edited_at ? `Edited ${formatDate(review.edited_at)}` : undefined}>
+                {formatDate(review.created_at)}
+                {review.edited_at && " · edited"}
+              </time>
+              <ReviewMenu
+                review={review}
+                onChange={(updated) => setReview((r) => ({ ...r, ...updated }))}
+                onDeleted={() => setDeleted(true)}
+                className="-my-1 -mr-1.5"
+              />
             </div>
           </div>
           {review.hidden && (
