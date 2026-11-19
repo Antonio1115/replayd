@@ -1,15 +1,18 @@
-# Replayd — Client-Server Architecture (Selected)
+# Replayd
 
-This folder holds the Client-Server implementation of Replayd, the architecture we selected. The React
-client sends HTTP requests to the server. The server handles each request completely before it responds:
-when a request needs work from several services, the service handling it calls the others directly, and
-all of the work commits in one database transaction.
+Replayd is a place to rate, review and share music, like Letterboxd for albums and songs. Find any album
+or song (powered by the iTunes Search API), play 30-second previews, rate and review it, pick your Top 4,
+follow people and add friends, and see what your friends are rating and listening to (in Replayd, or from
+Last.fm).
 
-The user interface is the same as the Event-Driven build in [`../Unselected/`](../Unselected/), and so is
-the HTTP API it uses. The one difference is the admin page: instead of an Events page (there is no event
-router here), admins get a **Server Monitor** that shows every API request and how long the server took.
+It's a React client and a FastAPI server. The server handles each request completely before it
+responds: when a request needs work from several services, the service handling it calls the others
+directly, and all of the work commits in one database transaction (PostgreSQL in production, SQLite
+locally).
 
-This build also has **friends, friend activity, and Last.fm listening**, which the Event-Driven build does not.
+Replayd started as a CS 5319 (Software Architecture) project that compared a Client-Server and an
+Event-Driven design. This repo continues the Client-Server version; the class project, with both
+builds, is in [Replayd-CS5319](https://github.com/Antonio1115/Replayd-CS5319).
 
 ## Platform
 
@@ -22,7 +25,7 @@ Backend: FastAPI, Uvicorn, httpx, PostgreSQL (psycopg) in deployment or SQLite (
 
 ## Build and run
 
-From this `Selected/` folder:
+From the repo root:
 
 ```bash
 cd frontend
@@ -104,7 +107,7 @@ Any of these settings can also go in `backend/.env` (one `NAME=value` per line, 
 
 ### Listening to music
 
-Same as the Event-Driven build. Album pages list every song right under the header, each with a
+Album pages list every song right under the header, each with a
 30-second iTunes preview: click a row to play from that song, or press **Play Preview**. Cards and genre
 song lists have play buttons too, and a player bar keeps playing while you move between pages.
 **Open in Spotify** and **Apple Music** links open the full music in those apps.
@@ -308,7 +311,7 @@ so a change takes effect immediately.
 
 ### Preloaded music and the Home page
 
-These work the same as in the Event-Driven build. The Music Catalog loads the bundled classics from
+The Music Catalog loads the bundled classics from
 `backend/app/data/seed_catalog.json` on startup, then fetches Apple Music's current top charts and per-genre
 charts in the background, with retries. The Home page shelves come from `GET /api/catalog/home`, and
 Search shows genre tiles from `GET /api/catalog/genres`.
@@ -365,17 +368,6 @@ without its stats.
 2. The Profile Service checks the image type and size (max 512 KB) and stores it in `profile_avatars`.
 3. Review and feed responses look up each author's picture through `ProfileService.avatar_urls`, so the
    new picture shows everywhere on the next request. There are no copies to update.
-
-### Compared with the Event-Driven build
-
-| | Client-Server (this folder) | Event-Driven (`../Unselected/`) |
-| --- | --- | --- |
-| Service-to-service | Direct method calls | Events through the Event Router only |
-| Data | One shared, normalized database | Each service owns its tables and keeps copies of others' data |
-| After a review is posted | Stats, counts and feeds are current when the request returns | Updated a moment later as subscribers process events |
-| A failing step | The request fails and rolls back | The review is kept, and the failed delivery is retried |
-| Adding a new reaction to reviews | Edit `ReviewService.submit` | Add a new subscriber, without changing the publisher |
-| Debugging | Follow one call stack (Server Monitor page) | Follow events across services (Events page) |
 
 ### Source layout
 
