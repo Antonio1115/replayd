@@ -82,6 +82,8 @@ def create_app(
 ) -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
+    if db_path is None:
+        config.check_production(config.DATABASE_URL)
     db = open_database(db_path or config.DATABASE_URL or config.DB_PATH)
     logging.getLogger("replayd").info("Database: %s", db.describe())
     auth = AuthGuard(TokenSigner(secret or config.load_secret()), db)
@@ -136,7 +138,14 @@ def create_app(
         await lastfm.close()
         db.close()
 
-    app = FastAPI(title="Replayd — Client-Server Architecture", lifespan=lifespan)
+    docs = config.SHOW_API_DOCS  # off in production unless REPLAYD_API_DOCS=1
+    app = FastAPI(
+        title="Replayd",
+        lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
 
     for service in services:
         app.include_router(service.routes())
@@ -147,7 +156,8 @@ def create_app(
 
     @app.get("/api/health", tags=["health"])
     async def health():
-        return {"status": "ok", "architecture": "client-server", "database": db.describe()}
+        # Public, for the host's health checks, so it says nothing about the setup (like the database host).
+        return {"status": "ok"}
 
     _mount_frontend(app, config.FRONTEND_DIST)
     return app

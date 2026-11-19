@@ -4,6 +4,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
+from app import config
 from app.db import Database, IntegrityError, utc_now
 from app.security import (
     SESSION_COOKIE,
@@ -160,7 +161,8 @@ class AuthService(Service):
             max_age=SESSION_TTL_SECONDS,
             httponly=True,  # page scripts can't read it
             samesite="lax",  # not sent with requests from other sites' forms
-            secure=request.url.scheme == "https",  # only over HTTPS once deployed
+            # Only sent over HTTPS once deployed. Behind a proxy the scheme comes from X-Forwarded-Proto.
+            secure=config.IS_PRODUCTION or request.url.scheme == "https",
             path="/",
         )
         # The token is also returned for API clients; the web app relies on the cookie.

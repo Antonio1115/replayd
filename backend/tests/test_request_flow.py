@@ -38,10 +38,8 @@ def register(client, username):
     return {"Authorization": f"Bearer {response.json()['token']}"}
 
 
-def test_health_reports_architecture(client):
-    health = client.get("/api/health").json()
-    assert health["status"] == "ok" and health["architecture"] == "client-server"
-    assert health["database"].startswith(("SQLite", "PostgreSQL"))
+def test_health_says_ok_and_nothing_else(client):
+    assert client.get("/api/health").json() == {"status": "ok"}
 
 
 def test_profile_exists_as_soon_as_account_is_created(client):
