@@ -257,6 +257,13 @@ so a change takes effect immediately.
   `REPLAYD_CHECK_LEAKED_PASSWORDS=0` (the tests never call it).
 - **Change password** (Settings → Password, `PUT /api/auth/password`) needs the current password and
   logs out every other device.
+- **Two-factor login** (Settings → Two-factor login): codes from an authenticator app (TOTP, RFC 6238,
+  in `app/totp.py`), confirmed with a code before it's switched on, plus 10 one-time recovery codes (stored
+  as hashes). With it on, `POST /api/auth/login` returns a 5-minute challenge instead of a session, and
+  `POST /api/auth/login/2fa` finishes with a code. Codes can't be reused, and 5 wrong codes per 15 minutes
+  lock the second step. The authenticator secret is encrypted at rest with a key derived from
+  `REPLAYD_SECRET`, so **changing `REPLAYD_SECRET` turns two-factor off in practice** (users would need
+  recovery codes); keep it stable.
 - **Where you're logged in** (Settings, `GET /api/auth/sessions`) lists each session with a device label
   ("Chrome on Windows", made from the user agent; the user agent itself isn't stored), when it logged in and
   when it was last active (refreshed at most every 10 minutes). Any other session can be logged out on its own.

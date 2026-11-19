@@ -44,7 +44,12 @@ export function AuthProvider({ children }) {
       avatarUrl,
       setAvatarUrl,
       isAdmin: Boolean(user?.is_admin),
-      login: async (username, password) => start(await api.login(username, password)),
+      // With two-factor login on, the password step returns a challenge instead of a session.
+      login: async (username, password) => {
+        const result = await api.login(username, password);
+        return result.two_factor_required ? { challenge: result.challenge } : start(result);
+      },
+      loginTwoFactor: async (challenge, code) => start(await api.loginTwoFactor(challenge, code)),
       register: async (username, password) => start(await api.register(username, password)),
       // Ends the session on the server too, so the cookie can't be reused.
       logout: async () => {

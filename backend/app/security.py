@@ -107,10 +107,21 @@ class CurrentUser:
 
 
 class TokenSigner:
-    """HMAC-signed, expiring tokens: login sessions and short-lived values such as OAuth 'state'."""
+    """HMAC-signed, expiring tokens: login sessions and short-lived values such as OAuth 'state'.
+    Also encrypts small values at rest (authenticator secrets) with a key derived from the same secret."""
 
     def __init__(self, secret: str):
         self._secret = secret.encode()
+        from cryptography.fernet import Fernet  # imported here so the rest of the module stays dependency-free
+
+        key = hashlib.sha256(b"replayd/encryption/v1|" + self._secret).digest()
+        self._box = Fernet(base64.urlsafe_b64encode(key))
+
+    def encrypt(self, text: str) -> str:
+        return self._box.encrypt(text.encode()).decode()
+
+    def decrypt(self, token: str) -> str:
+        return self._box.decrypt(token.encode()).decode()
 
     def _sign(self, body: str) -> str:
         return _b64encode(hmac.new(self._secret, body.encode(), hashlib.sha256).digest())

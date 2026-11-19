@@ -10,22 +10,29 @@ import { Separator } from "@/components/ui/separator";
 import { ErrorAlert } from "@/components/PageStates.jsx";
 
 export default function LoginPage() {
-  const { login, register } = useAuth();
+  const { login, loginTwoFactor, register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState(""); // set when the account needs a two-factor code
+  const [code, setCode] = useState("");
 
   async function run(action) {
     setError("");
     setBusy(true);
     try {
-      await action(username.trim(), password);
+      const result = await action();
+      if (result?.challenge) {
+        setChallenge(result.challenge);
+        return;
+      }
       navigate(location.state?.from || "/", { replace: true });
     } catch (err) {
       setError(err.message);
+      if (err.status === 401 && challenge && /expired/.test(err.message)) setChallenge("");
     } finally {
       setBusy(false);
     }
@@ -55,11 +62,51 @@ export default function LoginPage() {
             <CardDescription>Log in or create an account to rate and review music.</CardDescription>
           </CardHeader>
           <CardContent>
+            {challenge ? (
+              <form
+                className="grid gap-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  run(() => loginTwoFactor(challenge, code.trim()));
+                }}
+              >
+                <div className="grid gap-2">
+                  <Label htmlFor="code">Code from your authenticator app</Label>
+                  <Input
+                    id="code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    maxLength={20}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    className="font-mono tracking-widest"
+                    required
+                  />
+                  <p className="text-xs text-muted-foreground">Lost your phone? Enter one of your recovery codes instead.</p>
+                </div>
+                {error && <ErrorAlert>{error}</ErrorAlert>}
+                <Button type="submit" size="lg" disabled={busy}>
+                  Verify
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setChallenge("");
+                    setCode("");
+                    setError("");
+                  }}
+                >
+                  Back
+                </Button>
+              </form>
+            ) : (
             <form
               className="grid gap-4"
               onSubmit={(e) => {
                 e.preventDefault();
-                run(login);
+                run(() => login(username.trim(), password));
               }}
             >
               <div className="grid gap-2">
@@ -105,7 +152,7 @@ export default function LoginPage() {
                     ? setError("Passwords need at least 8 characters.")
                     : password.toLowerCase() === username.trim().toLowerCase()
                       ? setError("Your password can't be the same as your username.")
-                      : run(register)
+                      : run(() => register(username.trim(), password))
                 }
               >
                 Create Account
@@ -118,6 +165,7 @@ export default function LoginPage() {
                 .
               </p>
             </form>
+            )}
           </CardContent>
         </Card>
 
