@@ -36,7 +36,7 @@ npm run build
 ```bash
 cd ../backend
 python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt
+.venv/Scripts/python -m pip install -r requirements-dev.txt
 .venv/Scripts/python run.py
 ```
 
@@ -298,6 +298,21 @@ so a change takes effect immediately.
   suspended** tab lists everything that can be undone.
 - Hiding and suspending go through `catalog.recompute_rating`, which rebuilds an album's average from the
   reviews that still count, in the same transaction as the action. Account deletion uses it too.
+
+### Docker
+
+The `Dockerfile` builds the frontend, then packages it with the server into one image (Python 3.12 slim,
+running as a non-root user, with a health check on `/api/health`). The image sets `REPLAYD_ENV=production`,
+`HOST=0.0.0.0` and `FORWARDED_ALLOW_IPS=*`, so it must be reached only through the host's HTTPS proxy, and
+it needs `DATABASE_URL` and `REPLAYD_SECRET` to start.
+
+```bash
+docker build -t replayd .
+docker run -p 8000:8000 -e DATABASE_URL=postgresql://... -e REPLAYD_SECRET=... replayd
+```
+
+Secrets, `.env`, local databases and `node_modules` are kept out of the image by `.dockerignore`. Install
+the test tools locally with `requirements-dev.txt`; the image only installs `requirements.txt`.
 
 ### Deployment checklist
 
