@@ -257,6 +257,9 @@ so a change takes effect immediately.
   `REPLAYD_CHECK_LEAKED_PASSWORDS=0` (the tests never call it).
 - **Change password** (Settings → Password, `PUT /api/auth/password`) needs the current password and
   logs out every other device.
+- **Where you're logged in** (Settings, `GET /api/auth/sessions`) lists each session with a device label
+  ("Chrome on Windows", made from the user agent; the user agent itself isn't stored), when it logged in and
+  when it was last active (refreshed at most every 10 minutes). Any other session can be logged out on its own.
 - **Sessions are stored on the server.** Logging in creates a row in `sessions` that holds only a SHA-256
   hash of a random session id, so a leaked database can't be used to log in. The browser gets an
   `HttpOnly`, `SameSite=Lax` cookie (and `Secure` over HTTPS) holding a signed token that names the

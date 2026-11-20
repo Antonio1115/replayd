@@ -42,6 +42,8 @@ export const api = {
   me: () => request("/auth/me"),
   logout: () => request("/auth/logout", { method: "POST" }),
   logoutEverywhere: () => request("/auth/logout-all", { method: "POST" }),
+  sessions: () => request("/auth/sessions"),
+  endSession: (id) => request(`/auth/sessions/${enc(id)}`, { method: "DELETE" }),
   changePassword: (currentPassword, newPassword) =>
     request("/auth/password", { method: "PUT", body: { current_password: currentPassword, new_password: newPassword } }),
 

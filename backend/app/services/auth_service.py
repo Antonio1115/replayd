@@ -14,6 +14,7 @@ from app.security import (
     CurrentUser,
     RateLimiter,
     client_ip,
+    describe_device,
     hash_password,
     hash_session_id,
     needs_rehash,
@@ -180,9 +181,11 @@ class AuthService(Service):
 
     def _start_session(self, conn, user: CurrentUser, request: Request, response: Response) -> dict:
         session_id = new_session_id()
+        now = utc_now()
         conn.execute(
-            "INSERT INTO sessions (id_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
-            (hash_session_id(session_id), user.id, utc_now(), time.time() + SESSION_TTL_SECONDS),
+            "INSERT INTO sessions (id_hash, user_id, created_at, expires_at, device, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (hash_session_id(session_id), user.id, now, time.time() + SESSION_TTL_SECONDS,
+             describe_device(request.headers.get("user-agent")), now),
         )
         # Expired sessions are cleaned up whenever someone logs in.
         conn.execute("DELETE FROM sessions WHERE expires_at < ?", (time.time(),))
@@ -276,6 +279,42 @@ class AuthService(Service):
             conn.execute("DELETE FROM sessions WHERE user_id = ?", (user.id,))
             return self._start_session(conn, user, request, response)  # this device stays logged in
 
+    # A session's public id: the start of its hash. Enough to tell sessions apart and end one, but it
+    # can't be turned back into a login token.
+    SESSION_ID_LENGTH = 16
+
+    def list_sessions(self, user: CurrentUser, request: Request) -> list[dict]:
+        token, _ = session_token(request)
+        current = self.auth.signer.session_id(token) if token else None
+        current_hash = hash_session_id(current) if current else ""
+        with self.db.read() as conn:
+            rows = conn.execute(
+                "SELECT id_hash, device, created_at, last_seen_at FROM sessions "
+                "WHERE user_id = ? AND expires_at > ? ORDER BY last_seen_at DESC, created_at DESC",
+                (user.id, time.time()),
+            ).fetchall()
+        return [
+            {
+                "id": r["id_hash"][: self.SESSION_ID_LENGTH],
+                "device": r["device"] or "Unknown device",
+                "created_at": r["created_at"],
+                "last_seen_at": r["last_seen_at"] or r["created_at"],
+                "current": r["id_hash"] == current_hash,
+            }
+            for r in rows
+        ]
+
+    def end_session(self, user: CurrentUser, public_id: str) -> None:
+        if len(public_id) != self.SESSION_ID_LENGTH or not public_id.isalnum():
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Session not found")
+        with self.db.connect() as conn:
+            ended = conn.execute(
+                "DELETE FROM sessions WHERE user_id = ? AND substr(id_hash, 1, ?) = ?",
+                (user.id, self.SESSION_ID_LENGTH, public_id),
+            ).rowcount
+        if not ended:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Session not found")
+
     def end_sessions(self, request: Request, response: Response, everywhere: bool) -> None:
         token, _ = session_token(request)
         session_id = self.auth.signer.session_id(token) if token else None
@@ -310,6 +349,15 @@ class AuthService(Service):
         def logout_everywhere(request: Request, response: Response, _: CurrentUser = Depends(self.auth.required)):
             """End every session for this account, on all devices."""
             self.end_sessions(request, response, everywhere=True)
+
+        @api.get("/sessions")
+        def sessions(request: Request, user: CurrentUser = Depends(self.auth.required)):
+            """Where you're logged in: each device, when it logged in and when it was last active."""
+            return self.list_sessions(user, request)
+
+        @api.delete("/sessions/{public_id}", status_code=status.HTTP_204_NO_CONTENT)
+        def end_session(public_id: str, user: CurrentUser = Depends(self.auth.required)):
+            self.end_session(user, public_id)
 
         password_limit = self.auth.limited(10, 3600, "Too many password changes. Try again later.")
 
