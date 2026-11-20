@@ -26,6 +26,7 @@ GENRE_CHART_SIZE = 16
 TRACKS_CACHE_SECONDS = 7 * 24 * 3600
 METADATA_FIELDS = ("item_id", "item_type", "title", "artist", "album_title", "artwork_url", "release_date", "genre")
 CHART_ATTEMPTS = 3  # Apple's chart feed occasionally returns 502/504
+PAGE_CACHE_SECONDS = 60  # Home, Browse and genre pages
 SEARCH_CACHE_SECONDS = 24 * 3600  # repeat searches are answered from the database for a day
 SEARCH_CACHE_KEEP_SECONDS = 7 * 24 * 3600  # older entries are kept as a fallback for a week, then dropped
 SEARCHES_PER_MINUTE = 30  # per visitor (IP address)
@@ -47,6 +48,7 @@ class CatalogService(Service):
         self.seed_path = seed_path
         self.preload_charts = preload_charts
         self.searches = RateLimiter(SEARCHES_PER_MINUTE, 60)
+        self._cache: dict[tuple, tuple[float, object]] = {}
 
     def init_schema(self) -> None:
         self.db.executescript(
@@ -99,6 +101,7 @@ class CatalogService(Service):
         )
 
     def recompute_rating(self, conn: sqlite3.Connection, item_id: str) -> None:
+        self._changed()
         """Rebuild an item's average from the reviews that count: not hidden by moderators, and not
         written by a suspended or deleted account. Used after moderation and account deletion."""
         row = conn.execute(
@@ -112,6 +115,7 @@ class CatalogService(Service):
         )
 
     def remove_rating(self, conn: sqlite3.Connection, item_id: str, rating: int) -> None:
+        self._changed()
         """Take one rating back out of an item's average (used when an account is deleted)."""
         conn.execute(
             "UPDATE catalog_items SET rating_sum = rating_sum - ?, review_count = review_count - 1, updated_at = ? "
@@ -120,6 +124,7 @@ class CatalogService(Service):
         )
 
     def record_rating(self, conn: sqlite3.Connection, item_id: str, rating: int) -> None:
+        self._changed()
         """Add one rating to an item's average. Committed together with the review."""
         conn.execute(
             "UPDATE catalog_items SET rating_sum = rating_sum + ?, review_count = review_count + 1, updated_at = ? "
@@ -130,6 +135,7 @@ class CatalogService(Service):
     # ---- preloading -----------------------------------------------------------------
 
     def _replace_featured(self, list_name: str, items: list[dict]) -> None:
+        self._changed()
         with self.db.connect() as conn:
             self._upsert_metadata(conn, items)
             conn.execute("DELETE FROM catalog_featured WHERE list_name = ?", (list_name,))
@@ -181,23 +187,66 @@ class CatalogService(Service):
     def _genre_list(genre: Genre, kind: str) -> str:
         return f"genre_{genre.slug}_{kind}s"
 
-    def _genre_items(self, genre: Genre, kind: str, limit: int) -> list[dict]:
-        """A genre's chart, or, if the chart was never loaded, matching items already in the catalog."""
-        items = self._featured(self._genre_list(genre, kind), limit)
-        if items:
-            return items
+    # Every list a page needs comes from one transaction, with one query for all the featured lists.
+    # (On a remote database like Neon each transaction is a network round trip, so this is what makes
+    # Home fast.) Results are also kept for a minute, see _cached().
+
+    def _featured_many(self, conn, names: list[str], limit: int) -> dict[str, list[dict]]:
+        placeholders = ",".join("?" * len(names))
+        rows = conn.execute(
+            f"SELECT f.list_name, {', '.join('c.' + c.strip() for c in ITEM_COLUMNS.split(','))} "
+            "FROM catalog_featured f JOIN catalog_items c ON c.item_id = f.item_id "
+            f"WHERE f.list_name IN ({placeholders}) AND f.position < ? ORDER BY f.list_name, f.position",
+            (*names, limit),
+        ).fetchall()
+        lists: dict[str, list[dict]] = {name: [] for name in names}
+        for row in rows:
+            item = self._serialize(row)
+            lists[item.pop("list_name")].append(item)
+        return lists
+
+    def _genre_fallback(self, conn, genre: Genre, kind: str, limit: int) -> list[dict]:
+        """If a genre's chart was never loaded, matching items already in the catalog."""
         placeholders = ",".join("?" * len(genre.matches))
-        with self.db.read() as conn:
-            rows = conn.execute(
-                f"SELECT {ITEM_COLUMNS} FROM catalog_items WHERE item_type = ? AND genre IN ({placeholders}) "
-                "ORDER BY review_count DESC, updated_at DESC LIMIT ?",
-                (kind, *genre.matches, limit),
-            ).fetchall()
+        rows = conn.execute(
+            f"SELECT {ITEM_COLUMNS} FROM catalog_items WHERE item_type = ? AND genre IN ({placeholders}) "
+            "ORDER BY review_count DESC, updated_at DESC LIMIT ?",
+            (kind, *genre.matches, limit),
+        ).fetchall()
         return [self._serialize(r) for r in rows]
+
+    def _genre_lists(self, conn, genres, kind: str, limit: int) -> dict[str, list[dict]]:
+        lists = self._featured_many(conn, [self._genre_list(g, kind) for g in genres], limit)
+        return {
+            g.slug: lists[self._genre_list(g, kind)] or self._genre_fallback(conn, g, kind, limit) for g in genres
+        }
+
+    def _top_rated(self, conn, limit: int) -> list[dict]:
+        rows = conn.execute(
+            f"SELECT {ITEM_COLUMNS} FROM catalog_items WHERE review_count > 0 "
+            "ORDER BY CAST(rating_sum AS REAL) / review_count DESC, review_count DESC, title LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [self._serialize(r) for r in rows]
+
+    def _cached(self, key: tuple, build):
+        """Home, Browse and genre pages change rarely, so keep each answer for a minute. New charts and
+        new ratings clear the cache (see _changed), so someone who just rated something sees it."""
+        hit = self._cache.get(key)
+        if hit and hit[0] > time.monotonic():
+            return hit[1]
+        value = build()
+        self._cache[key] = (time.monotonic() + PAGE_CACHE_SECONDS, value)
+        return value
+
+    def _changed(self) -> None:
+        self._cache.clear()
 
     def _home_sections(self, kind: str, limit: int) -> list[dict]:
         """The Home page as an ordered list of shelves, decided here rather than in the frontend."""
         kinds = ["album", "song"] if kind == "all" else [kind]
+        # Genre shelves show albums on the "All" view and songs on the "Songs" view.
+        genre_kind = "song" if kind == "song" else "album"
         sections: list[dict] = []
 
         def add(section_id, title, subtitle, items, *, ranked=False, link=None):
@@ -207,38 +256,22 @@ class CatalogService(Service):
                     {"id": section_id, "title": title, "subtitle": subtitle, "items": items, "ranked": ranked, "link": link}
                 )
 
+        with self.db.read() as conn:
+            featured = self._featured_many(conn, [f"{group}_{k}s" for group in ("trending", "classic") for k in kinds], limit)
+            top_rated = self._top_rated(conn, limit)
+            genres = self._genre_lists(conn, GENRES, genre_kind, limit)
+
         for k in kinds:
             add(f"trending_{k}s", f"Trending {k.title()}s", "Most played on Apple Music this week",
-                self._featured(f"trending_{k}s", limit), ranked=True)
-        add("top_rated", "Top Rated on Replayd", "Highest average rating from our community", self._top_rated(limit))
-        # Genre shelves show albums on the "All" view and songs on the "Songs" view.
-        genre_kind = "song" if kind == "song" else "album"
+                featured[f"trending_{k}s"], ranked=True)
+        add("top_rated", "Top Rated on Replayd", "Highest average rating from our community", top_rated)
         for genre in GENRES:
-            add(f"genre_{genre.slug}", genre.name, f"Top {genre_kind}s right now",
-                self._genre_items(genre, genre_kind, limit), link=f"/genre/{genre.slug}")
+            add(f"genre_{genre.slug}", genre.name, f"Top {genre_kind}s right now", genres[genre.slug],
+                link=f"/genre/{genre.slug}")
         for k in kinds:
             add(f"classic_{k}s", f"Classic {k.title()}s", "All-time favorites to get you started",
-                self._featured(f"classic_{k}s", limit))
+                featured[f"classic_{k}s"])
         return sections
-
-    def _featured(self, list_name: str, limit: int) -> list[dict]:
-        with self.db.read() as conn:
-            rows = conn.execute(
-                f"SELECT {', '.join('c.' + c.strip() for c in ITEM_COLUMNS.split(','))} "
-                "FROM catalog_featured f JOIN catalog_items c ON c.item_id = f.item_id "
-                "WHERE f.list_name = ? ORDER BY f.position LIMIT ?",
-                (list_name, limit),
-            ).fetchall()
-        return [self._serialize(r) for r in rows]
-
-    def _top_rated(self, limit: int) -> list[dict]:
-        with self.db.read() as conn:
-            rows = conn.execute(
-                f"SELECT {ITEM_COLUMNS} FROM catalog_items WHERE review_count > 0 "
-                "ORDER BY CAST(rating_sum AS REAL) / review_count DESC, review_count DESC, title LIMIT ?",
-                (limit,),
-            ).fetchall()
-        return [self._serialize(r) for r in rows]
 
     @staticmethod
     def _serialize(row) -> dict:
@@ -391,36 +424,44 @@ class CatalogService(Service):
         @api.get("/featured")
         def featured(limit: int = Query(12, ge=1, le=CHART_SIZE)):
             """Preloaded lists for the home page, plus the best-rated items on Replayd."""
-            lists = {name: self._featured(name, limit) for name in FEATURED_LISTS}
-            lists["top_rated"] = self._top_rated(limit)
-            return lists
+
+            def build():
+                with self.db.read() as conn:
+                    lists = self._featured_many(conn, list(FEATURED_LISTS), limit)
+                    lists["top_rated"] = self._top_rated(conn, limit)
+                return lists
+
+            return self._cached(("featured", limit), build)
 
         @api.get("/home")
         def home(
             kind: str = Query("all", alias="type", pattern="^(all|album|song)$"),
             limit: int = Query(12, ge=1, le=CHART_SIZE),
         ):
-            return {"sections": self._home_sections(kind, limit)}
+            return self._cached(("home", kind, limit), lambda: {"sections": self._home_sections(kind, limit)})
 
         @api.get("/genres")
         def genres():
             # Each genre carries the artwork of its current #1 album, for the Browse tiles.
-            result = []
-            for g in GENRES:
-                top = self._genre_items(g, "album", 1)
-                result.append({**g.public(), "cover_url": top[0]["artwork_url"] if top else None})
-            return result
+            def build():
+                with self.db.read() as conn:
+                    tops = self._genre_lists(conn, GENRES, "album", 1)
+                return [{**g.public(), "cover_url": tops[g.slug][0]["artwork_url"] if tops[g.slug] else None} for g in GENRES]
+
+            return self._cached(("genres",), build)
 
         @api.get("/genres/{slug}")
         def genre(slug: str, limit: int = Query(GENRE_CHART_SIZE, ge=1, le=50)):
             genre = GENRES_BY_SLUG.get(slug)
             if genre is None:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Genre not found")
-            return {
-                "genre": genre.public(),
-                "albums": self._genre_items(genre, "album", limit),
-                "songs": self._genre_items(genre, "song", limit),
-            }
+            def build():
+                with self.db.read() as conn:
+                    albums = self._genre_lists(conn, [genre], "album", limit)[genre.slug]
+                    songs = self._genre_lists(conn, [genre], "song", limit)[genre.slug]
+                return {"genre": genre.public(), "albums": albums, "songs": songs}
+
+            return self._cached(("genre", slug, limit), build)
 
         @api.get("/items/{item_id}/tracks")
         async def tracks(item_id: str):

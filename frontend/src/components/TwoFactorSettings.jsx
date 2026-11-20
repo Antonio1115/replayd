@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
 import { Copy, Download, ShieldCheck } from "lucide-react";
 import { api } from "@/api.js";
 import { Badge } from "@/components/ui/badge";
@@ -92,6 +91,7 @@ export default function TwoFactorSettings() {
   const begin = () =>
     run(async () => {
       const next = await api.twoFactorSetup();
+      const { default: QRCode } = await import("qrcode"); // only downloaded when someone sets this up
       const qr = await QRCode.toDataURL(next.otpauth_uri, { margin: 1, width: 192 });
       setSetup({ ...next, qr });
       setCode("");
