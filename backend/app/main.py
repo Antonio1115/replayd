@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import config
 from app.db import open_database
+from app.migrations import migrate
 from app.monitor import install_monitor
 from app.security import AuthGuard, TokenSigner
 from app.services.account_service import AccountService
@@ -121,8 +122,7 @@ def create_app(
         AccountService(db, auth, catalog=catalog),
         ModerationService(db, auth, reviews=reviews, accounts=accounts, profiles=profiles, catalog=catalog),
     ]
-    for service in services:
-        service.init_schema()
+    migrate(db, services)  # creates the tables on a new database, then applies any newer migrations
     for service in services:  # starting data, once every table exists
         service.seed()
 

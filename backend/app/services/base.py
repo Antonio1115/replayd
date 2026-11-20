@@ -17,7 +17,8 @@ class Service:
         self.auth = auth
 
     def init_schema(self) -> None:
-        pass
+        """The service's tables as of migration 0001 (the baseline). Frozen: it only runs on a database
+        without the baseline. Put schema changes in app/migrations.py instead."""
 
     def seed(self) -> None:
         """Insert starting data. Runs after every service's tables exist."""

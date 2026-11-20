@@ -82,7 +82,9 @@ class CatalogService(Service):
             );
             """
         )
-        self._load_seed()
+
+    def seed(self) -> None:
+        self._load_seed()  # every startup: the bundled list may have changed
 
     # ---- called directly by ReviewService, inside its transaction ----------------------
 
