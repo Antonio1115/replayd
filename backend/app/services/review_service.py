@@ -62,8 +62,9 @@ def with_avatars(
 class ReviewService(Service):
     name = "review"
 
-    def __init__(self, *args, catalog: CatalogService, profiles: ProfileService, **kwargs):
+    def __init__(self, *args, catalog: CatalogService, profiles: ProfileService, notifications=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.notifications = notifications  # tells authors about likes
         # Direct dependencies: a review updates catalog stats and the author's profile itself.
         self.catalog = catalog
         self.profiles = profiles
@@ -164,12 +165,16 @@ class ReviewService(Service):
             if row["user_id"] == user.id:
                 raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can't like your own review")
             if like:
-                conn.execute(
+                added = conn.execute(
                     "INSERT INTO review_likes (review_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
                     (review_id, user.id, utc_now()),
-                )
+                ).rowcount
+                if added and self.notifications:
+                    self.notifications.notify(conn, row["user_id"], "like", user.id, review_id)
             else:
                 conn.execute("DELETE FROM review_likes WHERE review_id = ? AND user_id = ?", (review_id, user.id))
+                if self.notifications:
+                    self.notifications.unnotify(conn, row["user_id"], "like", user.id, review_id)
             count = conn.execute("SELECT COUNT(*) AS n FROM review_likes WHERE review_id = ?", (review_id,)).fetchone()["n"]
         return {"liked_by_me": like, "like_count": count}
 

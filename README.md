@@ -328,6 +328,16 @@ The heart under a review likes it (not your own, and only reviews you can see). 
 well as Recent (`GET /api/reviews/item/{id}?sort=popular`). Likes live in `review_likes`, owned by the
 Review service; deleting a review or an account removes its likes.
 
+### Notifications
+
+The bell in the top bar shows unread notifications (checked every minute and when you come back to the
+tab); `/notifications` lists them and marks them read. You're notified when someone follows you, sends or
+accepts a friend request, or likes your review. The Notification service owns `notifications`; the
+Profile, Friend and Review services call `notify` / `unnotify` directly inside the same transaction as the
+follow, request or like, so undoing one (unfollow, unlike, cancelled request) removes its notification.
+Nothing is shown between people who have blocked each other. Read notifications older than 90 days are
+cleaned up.
+
 ### Blocking
 
 From the "…" menu on a profile, **Block** hides two people from each other completely: neither sees the

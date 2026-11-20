@@ -74,8 +74,9 @@ def friendship_status(conn: sqlite3.Connection, viewer_id: int, other_id: int) -
 class FriendService(Service):
     name = "friends"
 
-    def __init__(self, *args, profiles: ProfileService, lastfm: LastfmService | None = None, **kwargs):
+    def __init__(self, *args, profiles: ProfileService, lastfm: LastfmService | None = None, notifications=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.notifications = notifications  # friend requests and accepted requests
         self.profiles = profiles  # looks up users and their pictures
         self.lastfm = lastfm  # friends' listening from Last.fm (Spotify and other apps)
 
@@ -87,6 +88,11 @@ class FriendService(Service):
         if target_id == user.id:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can't add yourself as a friend")
         return target_id
+
+    def _accepted(self, conn, me: int, requester: int) -> None:
+        if self.notifications:
+            self.notifications.unnotify(conn, me, "friend_request", requester)
+            self.notifications.notify(conn, requester, "friend_accept", me)
 
     def remove_friendship(self, conn: sqlite3.Connection, a: int, b: int) -> None:
         """Called by the Block service: ends a friendship or pending request between the two."""
@@ -176,12 +182,15 @@ class FriendService(Service):
                         "UPDATE friendships SET status = 'accepted', accepted_at = ? WHERE user_low = ? AND user_high = ?",
                         (utc_now(), *pair(user.id, target)),
                     )
+                    self._accepted(conn, me=user.id, requester=target)
                 elif current == "none":
                     conn.execute(
                         "INSERT INTO friendships (user_low, user_high, requested_by, status, created_at) "
                         "VALUES (?, ?, ?, 'pending', ?)",
                         (*pair(user.id, target), user.id, utc_now()),
                     )
+                    if self.notifications:
+                        self.notifications.notify(conn, target, "friend_request", user.id)
                 return {"status": friendship_status(conn, user.id, target)}
 
         @api.post("/{username}/accept")
@@ -194,6 +203,7 @@ class FriendService(Service):
                     "UPDATE friendships SET status = 'accepted', accepted_at = ? WHERE user_low = ? AND user_high = ?",
                     (utc_now(), *pair(user.id, target)),
                 )
+                self._accepted(conn, me=user.id, requester=target)
                 return {"status": "friends"}
 
         @api.delete("/{username}")
@@ -202,6 +212,9 @@ class FriendService(Service):
             with self.db.connect() as conn:
                 target = self._target(conn, username, user)
                 conn.execute("DELETE FROM friendships WHERE user_low = ? AND user_high = ?", pair(user.id, target))
+                if self.notifications:  # a cancelled or declined request shouldn't linger in anyone's list
+                    for a, b in ((user.id, target), (target, user.id)):
+                        self.notifications.unnotify(conn, a, "friend_request", b)
                 return {"status": "none"}
 
         return api
