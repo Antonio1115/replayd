@@ -26,7 +26,9 @@ SERVICE_BY_PREFIX = {
     "account": "account",
     "reports": "moderation",
     "moderation": "moderation",
+    "blocks": "blocks",
 }
+# Email routes live under /api/account/email and /api/auth/..., so they show as account/auth.
 
 
 def _service_for(path: str) -> str:

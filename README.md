@@ -36,7 +36,7 @@ npm run build
 ```bash
 cd ../backend
 python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt
+.venv/Scripts/python -m pip install -r requirements-dev.txt
 .venv/Scripts/python run.py
 ```
 
@@ -85,6 +85,18 @@ don't need network access.
 | `LASTFM_SHARED_SECRET`   | empty                   | Last.fm shared secret (optional, keep private)       |
 
 To reset local data, stop the server and delete `backend/replayd_cs.db`.
+
+### Database migrations
+
+Changes to the database's structure are numbered migrations in `backend/app/migrations.py`. On startup the
+server applies the ones a database hasn't had yet, in order, each in its own transaction, and records them
+in `schema_migrations`. So every database (your local file, the Neon dev branch, production) ends up the
+same, and each change runs exactly once. On Postgres an advisory lock makes sure that only one server
+instance migrates at a time.
+
+Migration 0001 is the baseline: the tables each service's `init_schema()` created when migrations were
+introduced. Those methods are frozen now, so to change the schema, add a migration at the end of the list
+(the file explains how). See what has run with `python -m app.manage migrations`.
 
 ### Database: SQLite locally, PostgreSQL when deployed
 
@@ -228,6 +240,7 @@ with the venv active:
 python -m app.manage make-admin <username>
 python -m app.manage remove-admin <username>
 python -m app.manage list-admins
+python -m app.manage migrations
 ```
 
 Admin access is stored on each account (the `is_admin` column in `users`) and checked on every request,
@@ -238,6 +251,28 @@ so a change takes effect immediately.
 - **Passwords** are hashed with PBKDF2-SHA256 at 600,000 rounds (OWASP's current recommendation), with a
   random salt. The round count is stored with each hash, so older, weaker hashes are re-hashed the next
   time that user logs in. New passwords need at least 8 characters and can't match the username.
+- **Breached passwords are refused** at sign-up and when changing a password, using Have I Been Pwned's
+  Pwned Passwords range API (`app/passwords.py`). Only the first 5 characters of the password's SHA-1 are
+  sent, and if the service is down the check is skipped. Turn it off with
+  `REPLAYD_CHECK_LEAKED_PASSWORDS=0` (the tests never call it).
+- **Change password** (Settings → Password, `PUT /api/auth/password`) needs the current password and
+  logs out every other device.
+- **Email and password reset** (Settings → Email, and "Forgot password?" on the login page). An email is
+  optional and only used for this. Adding one sends a confirmation link (24 h); only a confirmed address can
+  get a reset link (1 h). Links are single-use random tokens stored as hashes. "Forgot password" answers the
+  same whether or not the address exists, and a reset ends every session. Mail is sent through Resend when
+  `RESEND_API_KEY` is set (`REPLAYD_EMAIL_FROM` for the sender, `REPLAYD_PUBLIC_URL` for links); without
+  it, emails are written to the server log, which is fine for local work.
+- **Two-factor login** (Settings → Two-factor login): codes from an authenticator app (TOTP, RFC 6238,
+  in `app/totp.py`), confirmed with a code before it's switched on, plus 10 one-time recovery codes (stored
+  as hashes). With it on, `POST /api/auth/login` returns a 5-minute challenge instead of a session, and
+  `POST /api/auth/login/2fa` finishes with a code. Codes can't be reused, and 5 wrong codes per 15 minutes
+  lock the second step. The authenticator secret is encrypted at rest with a key derived from
+  `REPLAYD_SECRET`, so **changing `REPLAYD_SECRET` turns two-factor off in practice** (users would need
+  recovery codes); keep it stable.
+- **Where you're logged in** (Settings, `GET /api/auth/sessions`) lists each session with a device label
+  ("Chrome on Windows", made from the user agent; the user agent itself isn't stored), when it logged in and
+  when it was last active (refreshed at most every 10 minutes). Any other session can be logged out on its own.
 - **Sessions are stored on the server.** Logging in creates a row in `sessions` that holds only a SHA-256
   hash of a random session id, so a leaked database can't be used to log in. The browser gets an
   `HttpOnly`, `SameSite=Lax` cookie (and `Secure` over HTTPS) holding a signed token that names the
@@ -278,8 +313,22 @@ so a change takes effect immediately.
   album averages, then deletes the user row in the same transaction. Every table that references a user
   uses `ON DELETE CASCADE`, so the profile, picture, reviews, follows, friendships, activity, Last.fm link
   and sessions go with it.
+- The **Terms of Service** page (`/terms`) covers the 13+ age requirement, content ownership, the
+  community rules, moderation, and where the music data comes from. Signing up needs the "I'm 13 or older
+  and agree to the Terms and Privacy Policy" box (`accept_terms`, recorded as `users.terms_accepted_at`).
+  A footer on every page links both, and credits Apple Music and Last.fm; the player labels previews as
+  coming from Apple Music. Have both pages reviewed before a public launch.
 - The **Privacy Policy** page (`/privacy`) explains all of this in plain language and is linked from
   sign-up and Settings. Have it reviewed before a public launch.
+
+### Blocking
+
+From the "…" menu on a profile, **Block** hides two people from each other completely: neither sees the
+other's profile, reviews (on album pages, Recent, the feed) or activity, they don't find each other in
+search, and neither can follow or friend the other. Blocking also ends any follows and friendship between
+them, in the same transaction. The blocked person isn't told: the blocker's profile just looks like it
+doesn't exist. Unblock from the profile or from Settings → Blocked accounts. Admins can still see blocked
+accounts for moderation. The rule lives in `privacy.py` (`not_blocked_sql`), next to the privacy rules.
 
 ### Moderation
 
@@ -299,6 +348,21 @@ so a change takes effect immediately.
 - Hiding and suspending go through `catalog.recompute_rating`, which rebuilds an album's average from the
   reviews that still count, in the same transaction as the action. Account deletion uses it too.
 
+### Docker
+
+The `Dockerfile` builds the frontend, then packages it with the server into one image (Python 3.12 slim,
+running as a non-root user, with a health check on `/api/health`). The image sets `REPLAYD_ENV=production`,
+`HOST=0.0.0.0` and `FORWARDED_ALLOW_IPS=*`, so it must be reached only through the host's HTTPS proxy, and
+it needs `DATABASE_URL` and `REPLAYD_SECRET` to start.
+
+```bash
+docker build -t replayd .
+docker run -p 8000:8000 -e DATABASE_URL=postgresql://... -e REPLAYD_SECRET=... replayd
+```
+
+Secrets, `.env`, local databases and `node_modules` are kept out of the image by `.dockerignore`. Install
+the test tools locally with `requirements-dev.txt`; the image only installs `requirements.txt`.
+
 ### Deployment checklist
 
 1. `REPLAYD_ENV=production`. The server then refuses to start without the next two settings, always marks
@@ -316,6 +380,29 @@ so a change takes effect immediately.
 7. Run the test suite against a Postgres test database before each release.
 
 `GET /api/health` answers `{"status": "ok"}` for the host's health checks and reveals nothing else.
+
+### Errors and dependencies
+
+- **Error tracking:** set `SENTRY_DSN` (a free Sentry project) and server errors are sent there, with no
+  personal data (no cookies, request bodies, IPs or usernames). Crashes in the web app are posted to
+  `POST /api/client-errors`, logged, and forwarded to Sentry too (a few per visitor per hour). A crashed page
+  shows "Something went wrong" with Try again / Go home instead of a blank screen, and unknown links get a
+  404 page.
+- **Dependabot** (`.github/dependabot.yml`) opens weekly grouped pull requests for Python and npm updates,
+  monthly ones for GitHub Actions and the Docker base images, and security fixes as soon as they're published.
+  CI tests each one.
+
+### Speed
+
+- Home, Browse, the genre pages and `/featured` each read everything they need in **one transaction**
+  (one query for all the featured lists), instead of one per shelf. On a remote database like Neon each
+  transaction is a network round trip, so Home went from 25 round trips to 1.
+- Those pages are also kept in memory for a minute. New charts and any rating change clear them, so a new
+  rating shows up on the next load.
+- Responses over 1 KB are gzipped. Built files under `/assets/` have a content hash in their name and are
+  cached by browsers for a year; the page itself (`index.html`) is checked on every visit.
+- The frontend loads Home with the app and every other page on first use (`React.lazy`), and the QR-code
+  library only when someone sets up two-factor login.
 
 ### Preloaded music and the Home page
 

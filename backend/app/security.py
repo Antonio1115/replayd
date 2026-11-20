@@ -20,6 +20,7 @@ import secrets
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from fastapi import HTTPException, Request, status
 
@@ -68,6 +69,25 @@ def new_session_id() -> str:
     return secrets.token_urlsafe(32)
 
 
+_BROWSERS = (("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"), ("Chrome/", "Chrome"), ("Safari/", "Safari"))
+_SYSTEMS = (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"),
+            ("Mac OS X", "Mac"), ("CrOS", "ChromeOS"), ("Linux", "Linux"))
+
+
+def describe_device(user_agent: str | None) -> str:
+    """A short label like "Chrome on Windows" for the sessions list. Only this label is stored, not
+    the full user agent."""
+    ua = user_agent or ""
+    browser = next((name for marker, name in _BROWSERS if marker in ua), None)
+    system = next((name for marker, name in _SYSTEMS if marker in ua), None)
+    if browser and system:
+        return f"{browser} on {system}"
+    return browser or system or "Unknown device"
+
+
+LAST_SEEN_EVERY_SECONDS = 10 * 60  # how often a session's "last active" time is refreshed
+
+
 # ---- signed tokens -----------------------------------------------------------------------
 
 
@@ -87,10 +107,21 @@ class CurrentUser:
 
 
 class TokenSigner:
-    """HMAC-signed, expiring tokens: login sessions and short-lived values such as OAuth 'state'."""
+    """HMAC-signed, expiring tokens: login sessions and short-lived values such as OAuth 'state'.
+    Also encrypts small values at rest (authenticator secrets) with a key derived from the same secret."""
 
     def __init__(self, secret: str):
         self._secret = secret.encode()
+        from cryptography.fernet import Fernet  # imported here so the rest of the module stays dependency-free
+
+        key = hashlib.sha256(b"replayd/encryption/v1|" + self._secret).digest()
+        self._box = Fernet(base64.urlsafe_b64encode(key))
+
+    def encrypt(self, text: str) -> str:
+        return self._box.encrypt(text.encode()).decode()
+
+    def decrypt(self, token: str) -> str:
+        return self._box.decrypt(token.encode()).decode()
 
     def _sign(self, body: str) -> str:
         return _b64encode(hmac.new(self._secret, body.encode(), hashlib.sha256).digest())
@@ -142,13 +173,25 @@ class AuthGuard:
         session_id = self.signer.session_id(token) if token else None
         if not session_id or self.db is None:
             return None
+        id_hash = hash_session_id(session_id)
         with self.db.read() as conn:
             row = conn.execute(
-                "SELECT u.id, u.username, u.is_admin FROM sessions s JOIN users u ON u.id = s.user_id "
+                "SELECT u.id, u.username, u.is_admin, s.last_seen_at FROM sessions s JOIN users u ON u.id = s.user_id "
                 "WHERE s.id_hash = ? AND s.expires_at > ? AND u.suspended_at IS NULL",
-                (hash_session_id(session_id), time.time()),
+                (id_hash, time.time()),
             ).fetchone()
-        return CurrentUser(id=row["id"], username=row["username"], is_admin=bool(row["is_admin"])) if row else None
+        if row is None:
+            return None
+        self._touch(id_hash, row["last_seen_at"])
+        return CurrentUser(id=row["id"], username=row["username"], is_admin=bool(row["is_admin"]))
+
+    def _touch(self, id_hash: str, last_seen_at: str | None) -> None:
+        """Record when a session was last used, at most every few minutes (not a write per request)."""
+        now = datetime.now(timezone.utc)
+        if last_seen_at and (now - datetime.fromisoformat(last_seen_at)).total_seconds() < LAST_SEEN_EVERY_SECONDS:
+            return
+        with self.db.connect() as conn:
+            conn.execute("UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?", (now.isoformat(), id_hash))
 
     def user_from_request(self, request: Request) -> CurrentUser | None:
         """The logged-in user, without enforcing anything (used for logging)."""

@@ -1,0 +1,18 @@
+# Keep secrets, local data and build output out of the image (and the build context).
+**/.env
+**/.env.*
+!**/.env.example
+**/.replayd_secret
+**/*.db
+**/*.db-*
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/node_modules
+**/dist
+**/.vite
+backend/tests
+.git
+.github
+.claude
+*.md

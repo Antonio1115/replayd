@@ -38,6 +38,18 @@ PORT = int(os.getenv("PORT", "8000"))
 FORWARDED_ALLOW_IPS = os.getenv("FORWARDED_ALLOW_IPS", "127.0.0.1")
 MIN_SECRET_LENGTH = 32
 
+# Email (verification and password resets). Without RESEND_API_KEY, emails are written to the server log.
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+EMAIL_FROM = os.getenv("REPLAYD_EMAIL_FROM", "Replayd <onboarding@resend.dev>")
+# The site's public address, for links in emails (e.g. https://replayd.app). Defaults to the request's.
+PUBLIC_URL = os.getenv("REPLAYD_PUBLIC_URL", "")
+
+# Error tracking (optional): a Sentry project's DSN. Errors only, no personal data.
+SENTRY_DSN = os.getenv("SENTRY_DSN", "")
+
+# Refuse new passwords that appear in known data breaches (only a 5-character hash prefix is sent).
+CHECK_LEAKED_PASSWORDS = os.getenv("REPLAYD_CHECK_LEAKED_PASSWORDS", "1").lower() not in ("0", "false", "no")
+
 DB_PATH = Path(os.getenv("REPLAYD_DB", BASE_DIR / "replayd_cs.db"))
 # A postgresql:// URL (for example from Neon) switches the server to Postgres. Without it, the server
 # uses the SQLite file above, which is handy for local development.

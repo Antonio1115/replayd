@@ -37,11 +37,29 @@ async function request(path, { method = "GET", body } = {}) {
 const enc = encodeURIComponent;
 
 export const api = {
-  register: (username, password) => request("/auth/register", { method: "POST", body: { username, password } }),
+  register: (username, password) =>
+    request("/auth/register", { method: "POST", body: { username, password, accept_terms: true } }),
   login: (username, password) => request("/auth/login", { method: "POST", body: { username, password } }),
   me: () => request("/auth/me"),
   logout: () => request("/auth/logout", { method: "POST" }),
   logoutEverywhere: () => request("/auth/logout-all", { method: "POST" }),
+  loginTwoFactor: (challenge, code) => request("/auth/login/2fa", { method: "POST", body: { challenge, code } }),
+  twoFactor: () => request("/auth/2fa"),
+  twoFactorSetup: () => request("/auth/2fa/setup", { method: "POST" }),
+  twoFactorEnable: (code) => request("/auth/2fa/enable", { method: "POST", body: { code } }),
+  twoFactorDisable: (password, code) => request("/auth/2fa/disable", { method: "POST", body: { password, code } }),
+  twoFactorRecoveryCodes: (code) => request("/auth/2fa/recovery-codes", { method: "POST", body: { code } }),
+  emailStatus: () => request("/account/email"),
+  setEmail: (email, password) => request("/account/email", { method: "PUT", body: { email, password } }),
+  resendEmail: () => request("/account/email/resend", { method: "POST" }),
+  verifyEmail: (token) => request("/auth/email/verify", { method: "POST", body: { token } }),
+  forgotPassword: (email) => request("/auth/password/forgot", { method: "POST", body: { email } }),
+  resetPassword: (token, newPassword) =>
+    request("/auth/password/reset", { method: "POST", body: { token, new_password: newPassword } }),
+  sessions: () => request("/auth/sessions"),
+  endSession: (id) => request(`/auth/sessions/${enc(id)}`, { method: "DELETE" }),
+  changePassword: (currentPassword, newPassword) =>
+    request("/auth/password", { method: "PUT", body: { current_password: currentPassword, new_password: newPassword } }),
 
   search: (term, type = "all") => request(`/catalog/search?term=${enc(term)}&type=${enc(type)}`),
   getItem: (itemId) => request(`/catalog/items/${enc(itemId)}`),
@@ -52,6 +70,8 @@ export const api = {
   tracks: (itemId) => request(`/catalog/items/${enc(itemId)}/tracks`),
 
   submitReview: (review) => request("/reviews", { method: "POST", body: review }),
+  updateReview: (id, change) => request(`/reviews/${id}`, { method: "PUT", body: change }),
+  deleteReview: (id) => request(`/reviews/${id}`, { method: "DELETE" }),
   recentReviews: () => request("/reviews/recent"),
   itemReviews: (itemId) => request(`/reviews/item/${enc(itemId)}`),
   userReviews: (username) => request(`/reviews/user/${enc(username)}`),
@@ -66,6 +86,9 @@ export const api = {
   updateProfile: (update) => request("/profiles/me", { method: "PUT", body: update }),
   uploadAvatar: (image) => request("/profiles/me/avatar", { method: "PUT", body: { image } }),
   deleteAvatar: () => request("/profiles/me/avatar", { method: "DELETE" }),
+  blocks: () => request("/blocks"),
+  block: (username) => request(`/blocks/${enc(username)}`, { method: "POST" }),
+  unblock: (username) => request(`/blocks/${enc(username)}`, { method: "DELETE" }),
   follow: (username) => request(`/profiles/${enc(username)}/follow`, { method: "POST" }),
   unfollow: (username) => request(`/profiles/${enc(username)}/follow`, { method: "DELETE" }),
 

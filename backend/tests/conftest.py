@@ -27,9 +27,11 @@ def _ignore_personal_settings(monkeypatch):
     # those: each test supplies its own database, and nothing else comes from the environment.
     from app import config
 
-    for name in ("DATABASE_URL", "ADMIN_USERNAME", "ADMIN_PASSWORD", "LASTFM_API_KEY", "LASTFM_SHARED_SECRET"):
+    for name in ("DATABASE_URL", "ADMIN_USERNAME", "ADMIN_PASSWORD", "LASTFM_API_KEY", "LASTFM_SHARED_SECRET",
+                 "RESEND_API_KEY", "PUBLIC_URL", "SENTRY_DSN"):
         monkeypatch.setattr(config, name, "")
     monkeypatch.setattr(config, "IS_PRODUCTION", False)
+    monkeypatch.setattr(config, "CHECK_LEAKED_PASSWORDS", False)  # no network calls from tests
     monkeypatch.setattr(config, "SHOW_API_DOCS", True)
 
 

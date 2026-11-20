@@ -35,6 +35,10 @@ export default function PrivacyPage() {
           password, and nobody can turn the hash back into it.
         </p>
         <p>
+          <strong>Your email (optional):</strong> if you add one in Settings, it's only used to send you a link to
+          confirm it and to reset your password. It's never shown to other people.
+        </p>
+        <p>
           <strong>Your profile:</strong> display name, bio, profile picture, Top 4 albums and privacy settings.
         </p>
         <p>
@@ -67,6 +71,10 @@ export default function PrivacyPage() {
           averages.
         </p>
         <p>
+          <strong>Blocking:</strong> if you block someone, you and they can't see each other's profile, reviews or
+          activity. They aren't told.
+        </p>
+        <p>
           <strong>Reports:</strong> if you report a review or account, admins see your username with the report so
           they can follow up. The person you reported doesn't. Admins can hide reviews and suspend accounts that
           break the rules, and every such action is logged.
@@ -91,6 +99,10 @@ export default function PrivacyPage() {
         </p>
         <p>
           <strong>Last.fm:</strong> only if you connect it, under Last.fm's own privacy policy.
+        </p>
+        <p>
+          <strong>Have I Been Pwned:</strong> when you choose a password, we check it against known data breaches.
+          Only the first 5 characters of a one-way hash of it are sent, never the password itself.
         </p>
         <p>
           <strong>Hosting and database providers</strong> run the servers and store the data. Data is encrypted in

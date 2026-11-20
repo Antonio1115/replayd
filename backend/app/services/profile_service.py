@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.db import utc_now
 from app.security import CurrentUser
 from app.services.base import Service
+from app.services.privacy import block_params, block_state, not_blocked_sql
 
 # Counts are computed from the shared follows and reviews tables when read,
 # so there are no counters to keep in sync.
@@ -138,6 +139,13 @@ class ProfileService(Service):
                 with self.db.connect() as conn:
                     conn.execute(f"ALTER TABLE profiles ADD COLUMN {column} {definition}")
 
+    def remove_follows_between(self, conn: sqlite3.Connection, a: int, b: int) -> None:
+        """Called by the Block service: blocking ends following in both directions."""
+        conn.execute(
+            "DELETE FROM follows WHERE (follower_id = ? AND followee_id = ?) OR (follower_id = ? AND followee_id = ?)",
+            (a, b, b, a),
+        )
+
     def reset_content(self, conn: sqlite3.Connection, user_id: int) -> None:
         """Clear what a person wrote about themselves: display name (back to the username), bio and
         picture. Called by the Moderation service."""
@@ -262,16 +270,17 @@ class ProfileService(Service):
         api = APIRouter(prefix="/api/profiles", tags=["profiles"])
 
         @api.get("")
-        def list_profiles(q: str = Query("", max_length=40)):
+        def list_profiles(q: str = Query("", max_length=40), viewer: CurrentUser | None = Depends(self.auth.optional)):
             pattern = f"%{q.strip()}%"
             with self.db.read() as conn:
                 return self._list(
                     conn,
                     f"{PROFILE_SELECT} WHERE p.discoverable = 1 AND NOT EXISTS "
                     "(SELECT 1 FROM users su WHERE su.id = p.user_id AND su.suspended_at IS NOT NULL) "
+                    f"AND {not_blocked_sql('p.user_id')} "
                     "AND (lower(p.username) LIKE lower(?) OR lower(p.display_name) LIKE lower(?)) "
                     "ORDER BY followers_count DESC, p.username LIMIT 20",
-                    (pattern, pattern),
+                    (*block_params(viewer), pattern, pattern),
                 )
 
         edit_limit = self.auth.limited(30, 3600, "You've changed your profile a lot. Try again later.")
@@ -359,8 +368,15 @@ class ProfileService(Service):
                 ).fetchone()["suspended_at"]
                 if suspended and not (viewer and viewer.is_admin):
                     raise HTTPException(status.HTTP_404_NOT_FOUND, "This account isn't available")
+                blocking = block_state(conn, viewer.id if viewer else None, row["user_id"])
+                if blocking == "blocked_by" and not viewer.is_admin:
+                    # Looks the same as an account that doesn't exist, so it doesn't reveal the block.
+                    raise HTTPException(status.HTTP_404_NOT_FOUND, "This account isn't available")
                 data = self._serialize(conn, row, viewer)
                 data["suspended"] = bool(suspended)
+                data["blocked"] = blocking == "blocked"
+                if data["blocked"]:  # you blocked them: just the name and picture, and a way to unblock
+                    data.update(can_view=False, bio="", favorite_albums=[])
                 return data
 
         @api.get("/{username}/followers")
@@ -395,6 +411,8 @@ class ProfileService(Service):
                 target = self._get_row(conn, username)
                 if target["user_id"] == user.id:
                     raise HTTPException(400, "You cannot follow yourself")
+                if block_state(conn, user.id, target["user_id"]) != "none":
+                    raise HTTPException(status.HTTP_403_FORBIDDEN, "You can't follow this account")
                 conn.execute(
                     "INSERT INTO follows (follower_id, followee_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
                     (user.id, target["user_id"], utc_now()),

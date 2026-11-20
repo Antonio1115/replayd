@@ -10,22 +10,30 @@ import { Separator } from "@/components/ui/separator";
 import { ErrorAlert } from "@/components/PageStates.jsx";
 
 export default function LoginPage() {
-  const { login, register } = useAuth();
+  const { login, loginTwoFactor, register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState(""); // set when the account needs a two-factor code
+  const [code, setCode] = useState("");
+  const [agreed, setAgreed] = useState(false); // 13+ and the Terms, needed to sign up
 
   async function run(action) {
     setError("");
     setBusy(true);
     try {
-      await action(username.trim(), password);
+      const result = await action();
+      if (result?.challenge) {
+        setChallenge(result.challenge);
+        return;
+      }
       navigate(location.state?.from || "/", { replace: true });
     } catch (err) {
       setError(err.message);
+      if (err.status === 401 && challenge && /expired/.test(err.message)) setChallenge("");
     } finally {
       setBusy(false);
     }
@@ -55,11 +63,51 @@ export default function LoginPage() {
             <CardDescription>Log in or create an account to rate and review music.</CardDescription>
           </CardHeader>
           <CardContent>
+            {challenge ? (
+              <form
+                className="grid gap-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  run(() => loginTwoFactor(challenge, code.trim()));
+                }}
+              >
+                <div className="grid gap-2">
+                  <Label htmlFor="code">Code from your authenticator app</Label>
+                  <Input
+                    id="code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    maxLength={20}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    className="font-mono tracking-widest"
+                    required
+                  />
+                  <p className="text-xs text-muted-foreground">Lost your phone? Enter one of your recovery codes instead.</p>
+                </div>
+                {error && <ErrorAlert>{error}</ErrorAlert>}
+                <Button type="submit" size="lg" disabled={busy}>
+                  Verify
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setChallenge("");
+                    setCode("");
+                    setError("");
+                  }}
+                >
+                  Back
+                </Button>
+              </form>
+            ) : (
             <form
               className="grid gap-4"
               onSubmit={(e) => {
                 e.preventDefault();
-                run(login);
+                run(() => login(username.trim(), password));
               }}
             >
               <div className="grid gap-2">
@@ -73,7 +121,12 @@ export default function LoginPage() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="password">Password</Label>
+                <div className="flex items-baseline justify-between">
+                  <Label htmlFor="password">Password</Label>
+                  <Link to="/forgot-password" className="text-xs font-medium text-primary hover:underline">
+                    Forgot password?
+                  </Link>
+                </div>
                 <Input
                   id="password"
                   type="password"
@@ -99,25 +152,39 @@ export default function LoginPage() {
                 type="button"
                 variant="secondary"
                 size="lg"
-                disabled={busy || !username || !password}
+                disabled={busy || !username || !password || !agreed}
                 onClick={() =>
                   password.length < 8
                     ? setError("Passwords need at least 8 characters.")
                     : password.toLowerCase() === username.trim().toLowerCase()
                       ? setError("Your password can't be the same as your username.")
-                      : run(register)
+                      : run(() => register(username.trim(), password))
                 }
               >
                 Create Account
               </Button>
-              <p className="text-center text-xs text-muted-foreground">
-                New passwords need at least 8 characters. By creating an account you agree to the{" "}
-                <Link to="/privacy" className="font-medium text-primary hover:underline">
-                  Privacy Policy
-                </Link>
-                .
-              </p>
+              <label className="flex items-start gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  aria-label="I'm 13 or older and agree to the Terms of Service and Privacy Policy"
+                  className="mt-0.5 size-4 shrink-0 accent-primary"
+                />
+                <span>
+                  I'm 13 or older and agree to the{" "}
+                  <Link to="/terms" className="font-medium text-primary hover:underline">
+                    Terms of Service
+                  </Link>{" "}
+                  and{" "}
+                  <Link to="/privacy" className="font-medium text-primary hover:underline">
+                    Privacy Policy
+                  </Link>
+                  . New passwords need at least 8 characters.
+                </span>
+              </label>
             </form>
+            )}
           </CardContent>
         </Card>
 

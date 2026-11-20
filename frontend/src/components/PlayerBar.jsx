@@ -53,8 +53,8 @@ export default function PlayerBar() {
               </Link>
               <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                 <span className="truncate">{track.artist}</span>
-                <Badge variant="secondary" className="h-4 shrink-0 px-1.5 text-[10px]">
-                  Preview
+                <Badge variant="secondary" className="h-4 shrink-0 px-1.5 text-[10px]" title="30-second preview from Apple Music">
+                  Preview · Apple Music
                 </Badge>
               </span>
             </div>

@@ -4,17 +4,24 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import config
 from app.db import open_database
+from app.migrations import migrate
 from app.monitor import install_monitor
+from app.email import ConsoleMailer, ResendMailer
+from app.errors import client_error_routes, init_error_tracking
+from app.passwords import BreachChecker
 from app.security import AuthGuard, TokenSigner
 from app.services.account_service import AccountService
 from app.services.activity_service import ActivityService
 from app.services.auth_service import AuthService
+from app.services.block_service import BlockService
 from app.services.catalog_service import CatalogService
+from app.services.email_service import EmailService
 from app.services.feed_service import FeedService
 from app.services.friend_service import FriendService
 from app.services.lastfm_client import LastfmClient
@@ -39,7 +46,8 @@ def _mount_frontend(app: FastAPI, dist: Path) -> None:
         candidate = (dist / full_path).resolve()
         if full_path and candidate.is_file() and dist_root in candidate.parents:
             return FileResponse(candidate)
-        return FileResponse(index)
+        # The page itself is checked for a new version on every visit; the files it loads are cached.
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
 
 # Browsers enforce these on every page: no framing by other sites (clickjacking), no guessing content
@@ -67,6 +75,10 @@ def install_security_headers(app: FastAPI) -> None:
             if name == "Content-Security-Policy" and request.url.path.startswith(("/docs", "/redoc")):
                 continue
             response.headers.setdefault(name, value)
+        # Built files have a content hash in their name (index-3fa2b1.js), so a new build gets new names
+        # and browsers can keep these forever.
+        if request.url.path.startswith("/assets/") and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         if request.url.scheme == "https":  # tell browsers to always use HTTPS for this site
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
@@ -79,8 +91,12 @@ def create_app(
     preload_charts: bool | None = None,
     lastfm: LastfmClient | None = None,
     admin: tuple[str, str] | None = None,
+    breaches: BreachChecker | None = None,
+    mailer=None,
 ) -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    if init_error_tracking():
+        logging.getLogger("replayd").info("Error tracking: Sentry")
 
     if db_path is None:
         config.check_production(config.DATABASE_URL)
@@ -105,7 +121,13 @@ def create_app(
     lastfm_service = LastfmService(db, auth, client=lastfm, signer=auth.signer)
     profiles = ProfileService(db, auth, activity=activity)
     activity.profiles = profiles  # each calls the other: Top 4 activity, and the listening-sharing switch
-    accounts = AuthService(db, auth, profiles=profiles, admin=admin)
+    breaches = breaches or BreachChecker(enabled=config.CHECK_LEAKED_PASSWORDS)
+    accounts = AuthService(db, auth, profiles=profiles, admin=admin, breaches=breaches)
+    friends = FriendService(db, auth, profiles=profiles, lastfm=lastfm_service)
+    if mailer is None:
+        mailer = ResendMailer(config.RESEND_API_KEY, config.EMAIL_FROM) if config.RESEND_API_KEY else ConsoleMailer()
+        if config.IS_PRODUCTION and not mailer.delivers:
+            logging.getLogger("replayd").warning("RESEND_API_KEY isn't set: emails (password resets) only go to the log")
     reviews = ReviewService(db, auth, catalog=catalog, profiles=profiles)
     # Listed in table-dependency order: Postgres only creates a table once the tables it references
     # exist (users first, then catalog_items, then everything that points at them).
@@ -113,16 +135,17 @@ def create_app(
         accounts,
         catalog,
         profiles,
-        FriendService(db, auth, profiles=profiles, lastfm=lastfm_service),
+        friends,
         activity,
         lastfm_service,
         reviews,
         FeedService(db, auth, profiles=profiles),
         AccountService(db, auth, catalog=catalog),
         ModerationService(db, auth, reviews=reviews, accounts=accounts, profiles=profiles, catalog=catalog),
+        BlockService(db, auth, profiles=profiles, friends=friends),
+        EmailService(db, auth, accounts=accounts, mailer=mailer),
     ]
-    for service in services:
-        service.init_schema()
+    migrate(db, services)  # creates the tables on a new database, then applies any newer migrations
     for service in services:  # starting data, once every table exists
         service.seed()
 
@@ -136,6 +159,7 @@ def create_app(
         await asyncio.gather(*startup_tasks, return_exceptions=True)
         await itunes.close()
         await lastfm.close()
+        breaches.close()
         db.close()
 
     docs = config.SHOW_API_DOCS  # off in production unless REPLAYD_API_DOCS=1
@@ -149,10 +173,12 @@ def create_app(
 
     for service in services:
         app.include_router(service.routes())
+    app.include_router(client_error_routes())
     # Admin-only log of recent API requests (the Server Monitor page).
     app.state.request_log = install_monitor(app, auth)
     app.state.db = db
     install_security_headers(app)
+    app.add_middleware(GZipMiddleware, minimum_size=1000)  # JSON and built files, when the browser accepts it
 
     @app.get("/api/health", tags=["health"])
     async def health():

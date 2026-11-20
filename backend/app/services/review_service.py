@@ -1,7 +1,7 @@
 import sqlite3
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 
 from app.db import utc_now
@@ -14,7 +14,7 @@ from app.services.profile_service import ProfileService
 # Reviews joined with the shared users and catalog tables, so names and titles are always current.
 REVIEW_SELECT = """
 SELECT r.id, r.user_id, u.username, r.item_id, c.item_type, c.title, c.artist, c.artwork_url,
-       r.rating, r.body, r.created_at, CASE WHEN r.hidden_at IS NULL THEN 0 ELSE 1 END AS hidden
+       r.rating, r.body, r.created_at, r.edited_at, CASE WHEN r.hidden_at IS NULL THEN 0 ELSE 1 END AS hidden
 FROM reviews r
 JOIN users u ON u.id = r.user_id
 JOIN catalog_items c ON c.item_id = r.item_id
@@ -28,6 +28,11 @@ class ReviewIn(BaseModel):
     artist: str = Field(min_length=1, max_length=300)
     artwork_url: str | None = Field(default=None, max_length=500)
     release_date: str | None = Field(default=None, max_length=40)
+    rating: int = Field(ge=1, le=5)
+    body: str = Field(default="", max_length=2000)
+
+
+class ReviewEdit(BaseModel):
     rating: int = Field(ge=1, le=5)
     body: str = Field(default="", max_length=2000)
 
@@ -99,6 +104,34 @@ class ReviewService(Service):
             row = conn.execute(f"{REVIEW_SELECT} WHERE r.id = ?", (review_id,)).fetchone()
             return with_avatars(self.profiles, conn, [row])[0]
 
+    def _own_review(self, conn: sqlite3.Connection, user: CurrentUser, review_id: int):
+        row = conn.execute("SELECT id, user_id, item_id FROM reviews WHERE id = ?", (review_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Review not found")
+        if row["user_id"] != user.id:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "You can only change your own reviews")
+        return row
+
+    def edit(self, user: CurrentUser, review_id: int, change: ReviewEdit) -> dict:
+        """Change your rating or text. The album's average is rebuilt in the same transaction."""
+        with self.db.connect() as conn:
+            row = self._own_review(conn, user, review_id)
+            conn.execute(
+                "UPDATE reviews SET rating = ?, body = ?, edited_at = ? WHERE id = ?",
+                (change.rating, change.body.strip(), utc_now(), review_id),
+            )
+            self.catalog.recompute_rating(conn, row["item_id"])
+            updated = conn.execute(f"{REVIEW_SELECT} WHERE r.id = ?", (review_id,)).fetchone()
+            return with_avatars(self.profiles, conn, [updated])[0]
+
+    def delete(self, user: CurrentUser, review_id: int) -> None:
+        """Delete your review and take it out of the album's average, together."""
+        with self.db.connect() as conn:
+            row = self._own_review(conn, user, review_id)
+            conn.execute("DELETE FROM reviews WHERE id = ?", (review_id,))
+            # Open reports about it stay in the Moderation service's table; its queue skips deleted reviews.
+            self.catalog.recompute_rating(conn, row["item_id"])
+
     def _query(self, sql: str, params: tuple) -> list[dict]:
         with self.db.read() as conn:
             return with_avatars(self.profiles, conn, conn.execute(sql, params).fetchall())
@@ -109,6 +142,15 @@ class ReviewService(Service):
         @api.post("", status_code=status.HTTP_201_CREATED)
         def submit_review(review: ReviewIn, user: CurrentUser = Depends(self.write_limit)):
             return self.submit(user, review)
+
+        @api.put("/{review_id}")
+        def edit_review(review_id: int, change: ReviewEdit, user: CurrentUser = Depends(self.write_limit)):
+            return self.edit(user, review_id, change)
+
+        @api.delete("/{review_id}", status_code=status.HTTP_204_NO_CONTENT)
+        def delete_review(review_id: int, user: CurrentUser = Depends(self.auth.required)):
+            self.delete(user, review_id)
+            return Response(status_code=status.HTTP_204_NO_CONTENT)
 
         visible = visible_review_sql("r")
 

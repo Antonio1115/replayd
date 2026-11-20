@@ -88,6 +88,12 @@ class AccountService(Service):
                     "JOIN catalog_items c ON c.item_id = a.item_id WHERE a.user_id = ? ORDER BY a.created_at",
                     (user_id,),
                 ),
+                "email": (
+                    {"address": email["email"], "verified": bool(email["verified_at"])}
+                    if (email := conn.execute(
+                        "SELECT email, verified_at FROM user_emails WHERE user_id = ?", (user_id,)).fetchone())
+                    else None
+                ),
                 "lastfm": (
                     {"username": lastfm["lastfm_username"], "share": bool(lastfm["share"]),
                      "connected_at": lastfm["connected_at"]}

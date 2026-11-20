@@ -21,7 +21,7 @@ def browser(tmp_path):
 
 
 def sign_up(client, username="alice", password="secret123"):
-    response = client.post("/api/auth/register", json={"username": username, "password": password})
+    response = client.post("/api/auth/register", json={"accept_terms": True, "username": username, "password": password})
     assert response.status_code == 201, response.text
     return response
 
@@ -79,15 +79,15 @@ def test_failed_logins_are_limited(browser):
 def test_signups_are_limited(browser):
     for i in range(10):
         sign_up(browser, f"user{i}")
-    assert browser.post("/api/auth/register", json={"username": "user10", "password": "secret123"}).status_code == 429
+    assert browser.post("/api/auth/register", json={"accept_terms": True, "username": "user10", "password": "secret123"}).status_code == 429
 
 
 def test_password_rules(browser):
-    short = browser.post("/api/auth/register", json={"username": "alice", "password": "short7!"})
+    short = browser.post("/api/auth/register", json={"accept_terms": True, "username": "alice", "password": "short7!"})
     assert short.status_code == 422
-    same = browser.post("/api/auth/register", json={"username": "alice", "password": "ALICE"})
+    same = browser.post("/api/auth/register", json={"accept_terms": True, "username": "alice", "password": "ALICE"})
     assert same.status_code == 422
-    same_long = browser.post("/api/auth/register", json={"username": "alicealice", "password": "AliceAlice"})
+    same_long = browser.post("/api/auth/register", json={"accept_terms": True, "username": "alicealice", "password": "AliceAlice"})
     assert same_long.status_code == 422
 
 
@@ -132,3 +132,20 @@ def test_security_headers(browser):
     assert "strict-transport-security" not in headers  # only over https
     https = browser.get("https://testserver/api/health").headers
     assert https["strict-transport-security"].startswith("max-age=")
+
+
+def test_responses_are_compressed_and_built_files_cached(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app import config
+    from app.main import create_app
+
+    app = create_app(db_path=tmp_path / "t.db", secret="s", preload_charts=False)
+    with TestClient(app) as client:
+        home = client.get("/api/catalog/home", headers={"Accept-Encoding": "gzip"})
+        assert home.headers.get("content-encoding") == "gzip"
+        assets = sorted((config.FRONTEND_DIST / "assets").glob("*.js")) if (config.FRONTEND_DIST / "assets").exists() else []
+        if assets:  # only when the frontend has been built
+            built = client.get(f"/assets/{assets[0].name}")
+            assert "immutable" in built.headers["cache-control"]
+            assert client.get("/").headers["cache-control"] == "no-cache"

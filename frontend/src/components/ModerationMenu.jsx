@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ban, Eye, EyeOff, Eraser, Flag, MoreHorizontal, RotateCcw } from "lucide-react";
+import { Ban, CircleSlash, Eye, EyeOff, Eraser, Flag, MoreHorizontal, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { api } from "@/api.js";
 import { useAuth } from "@/auth.jsx";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorAlert } from "@/components/PageStates.jsx";
+import { DeleteReviewDialog, EditReviewDialog } from "@/components/ReviewEditDialogs.jsx";
 
 export const REPORT_REASONS = [
   { value: "spam", label: "Spam or scam" },
@@ -235,27 +236,38 @@ function MenuButton({ label, className }) {
   );
 }
 
-/** "…" menu on a review: Report, and for admins Hide / Unhide. */
-export function ReviewMenu({ review, onChange, className }) {
+/** "…" menu on a review: Edit / Delete on your own, Report on others', and for admins Hide / Unhide. */
+export function ReviewMenu({ review, onChange, onDeleted, className }) {
   const { user, isAdmin } = useAuth();
   const [reporting, setReporting] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [action, setAction] = useState(null);
   const mine = user && user.username === review.username;
-  if (!user || (mine && !isAdmin)) return null;
+  if (!user) return null;
 
   return (
     <>
       <DropdownMenu>
         <MenuButton label="Review options" className={className} />
         <DropdownMenuContent align="end">
-          {!mine && (
+          {mine ? (
+            <>
+              <DropdownMenuItem onSelect={() => setEditing(true)}>
+                <Pencil /> Edit review
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+                <Trash2 /> Delete review
+              </DropdownMenuItem>
+            </>
+          ) : (
             <DropdownMenuItem onSelect={() => setReporting(true)}>
               <Flag /> Report review
             </DropdownMenuItem>
           )}
           {isAdmin && (
             <>
-              {!mine && <DropdownMenuSeparator />}
+              <DropdownMenuSeparator />
               <DropdownMenuLabel>Moderator</DropdownMenuLabel>
               {review.hidden ? (
                 <DropdownMenuItem onSelect={() => setAction(reviewActions.unhide(review))}>
@@ -272,17 +284,72 @@ export function ReviewMenu({ review, onChange, className }) {
       </DropdownMenu>
       <ReportDialog open={reporting} onOpenChange={setReporting} target={{ target_type: "review", review_id: review.id }} what="review" />
       <ActionDialog action={action} onOpenChange={(open) => !open && setAction(null)} onDone={onChange} />
+      {mine && (
+        <>
+          <EditReviewDialog review={review} open={editing} onOpenChange={setEditing} onSaved={onChange} />
+          <DeleteReviewDialog review={review} open={deleting} onOpenChange={setDeleting} onDeleted={() => onDeleted?.()} />
+        </>
+      )}
     </>
   );
 }
 
-/** "…" menu on a profile: Report, and for admins Suspend / Reset profile. */
+/** Confirms blocking someone, and explains what it does. */
+function BlockDialog({ username, open, onOpenChange, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function block() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.block(username);
+      onOpenChange(false);
+      onDone?.();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Block {username}?</DialogTitle>
+          <DialogDescription>
+            You won't see each other's profiles, reviews or activity, and you'll stop following and being friends
+            with each other. They won't be told. You can unblock them any time in Settings.
+          </DialogDescription>
+        </DialogHeader>
+        {error && <ErrorAlert>{error}</ErrorAlert>}
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={block} disabled={busy}>
+            {busy ? "Blocking…" : "Block"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** "…" menu on a profile: Report and Block, and for admins Suspend / Reset profile. */
 export function UserMenu({ profile, onChange, className }) {
   const { user, isAdmin } = useAuth();
   const [reporting, setReporting] = useState(false);
+  const [blocking, setBlocking] = useState(false);
   const [action, setAction] = useState(null);
   if (!user || profile.is_me) return null;
   const name = profile.username;
+
+  async function unblock() {
+    await api.unblock(name);
+    onChange?.();
+  }
 
   return (
     <>
@@ -292,6 +359,15 @@ export function UserMenu({ profile, onChange, className }) {
           <DropdownMenuItem onSelect={() => setReporting(true)}>
             <Flag /> Report account
           </DropdownMenuItem>
+          {profile.blocked ? (
+            <DropdownMenuItem onSelect={unblock}>
+              <CircleSlash /> Unblock
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem variant="destructive" onSelect={() => setBlocking(true)}>
+              <CircleSlash /> Block
+            </DropdownMenuItem>
+          )}
           {isAdmin && (
             <>
               <DropdownMenuSeparator />
@@ -313,6 +389,7 @@ export function UserMenu({ profile, onChange, className }) {
         </DropdownMenuContent>
       </DropdownMenu>
       <ReportDialog open={reporting} onOpenChange={setReporting} target={{ target_type: "user", username: name }} what="account" />
+      <BlockDialog username={name} open={blocking} onOpenChange={setBlocking} onDone={onChange} />
       <ActionDialog action={action} onOpenChange={(open) => !open && setAction(null)} onDone={onChange} />
     </>
   );
