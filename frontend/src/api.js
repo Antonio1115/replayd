@@ -80,6 +80,11 @@ export const api = {
 
   feed: () => request("/feed"),
 
+  listenLater: () => request("/library/listen-later"),
+  isListenLater: (itemId) => request(`/library/listen-later/${enc(itemId)}`),
+  saveListenLater: (item) => request("/library/listen-later", { method: "POST", body: item }),
+  unsaveListenLater: (itemId) => request(`/library/listen-later/${enc(itemId)}`, { method: "DELETE" }),
+
   notifications: () => request("/notifications"),
   unreadNotifications: () => request("/notifications/unread-count"),
   markNotificationsRead: () => request("/notifications/read", { method: "POST" }),

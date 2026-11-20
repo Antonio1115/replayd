@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Camera, CircleSlash, Lock, MessageSquare, Music, Pencil, Plus, UserCheck, UserPlus } from "lucide-react";
+import { Bookmark, Camera, CircleSlash, Lock, MessageSquare, Music, Pencil, Plus, UserCheck, UserPlus } from "lucide-react";
 import { api } from "@/api.js";
 import { useAuth } from "@/auth.jsx";
 import { Button } from "@/components/ui/button";
@@ -134,12 +134,20 @@ export default function ProfilePage() {
             <Stat value={profile.review_count} label="Reviews" />
           </div>
           {profile.is_me ? (
-            <Button asChild variant="secondary" size="lg">
-              <Link to="/settings">
-                <Pencil data-icon="inline-start" />
-                Edit Profile
-              </Link>
-            </Button>
+            <div className="grid gap-2">
+              <Button asChild variant="secondary" size="lg">
+                <Link to="/settings">
+                  <Pencil data-icon="inline-start" />
+                  Edit Profile
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="lg">
+                <Link to="/listen-later">
+                  <Bookmark data-icon="inline-start" />
+                  Listen Later
+                </Link>
+              </Button>
+            </div>
           ) : profile.blocked ? (
             <Button
               variant="outline"

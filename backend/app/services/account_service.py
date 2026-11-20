@@ -94,6 +94,12 @@ class AccountService(Service):
                         "SELECT email, verified_at FROM user_emails WHERE user_id = ?", (user_id,)).fetchone())
                     else None
                 ),
+                "listen_later": self._rows(
+                    conn,
+                    "SELECT c.item_id, c.title, c.artist, l.created_at FROM listen_later l "
+                    "JOIN catalog_items c ON c.item_id = l.item_id WHERE l.user_id = ? ORDER BY l.created_at",
+                    (user_id,),
+                ),
                 "lastfm": (
                     {"username": lastfm["lastfm_username"], "share": bool(lastfm["share"]),
                      "connected_at": lastfm["connected_at"]}

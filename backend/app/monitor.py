@@ -28,6 +28,7 @@ SERVICE_BY_PREFIX = {
     "moderation": "moderation",
     "blocks": "blocks",
     "notifications": "notifications",
+    "library": "library",
 }
 # Email routes live under /api/account/email and /api/auth/..., so they show as account/auth.
 

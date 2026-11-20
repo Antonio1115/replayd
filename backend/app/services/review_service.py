@@ -62,8 +62,11 @@ def with_avatars(
 class ReviewService(Service):
     name = "review"
 
-    def __init__(self, *args, catalog: CatalogService, profiles: ProfileService, notifications=None, **kwargs):
+    def __init__(
+        self, *args, catalog: CatalogService, profiles: ProfileService, notifications=None, library=None, **kwargs
+    ):
         super().__init__(*args, **kwargs)
+        self.library = library  # reviewing something takes it off your listen-later list
         self.notifications = notifications  # tells authors about likes
         # Direct dependencies: a review updates catalog stats and the author's profile itself.
         self.catalog = catalog
@@ -116,6 +119,8 @@ class ReviewService(Service):
                 (user.id, review.item_id, review.rating, review.body.strip(), created_at),
             ).fetchone()["id"]
             self.catalog.record_rating(conn, review.item_id, review.rating)
+            if self.library:
+                self.library.remove(conn, user.id, review.item_id)
             self.profiles.touch_activity(conn, user.id, created_at)
             # Followers' feeds need no update: the feed is a query over follows + reviews.
             row = conn.execute(f"{REVIEW_SELECT} WHERE r.id = ?", (review_id,)).fetchone()
