@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import AlbumArt from "@/components/AlbumArt.jsx";
 import ItemShelf from "@/components/ItemShelf.jsx";
 import ListenLinks from "@/components/ListenLinks.jsx";
+import ListenLaterButton from "@/components/ListenLaterButton.jsx";
 import TrackList from "@/components/TrackList.jsx";
 import { usePlayer } from "@/player.jsx";
 import ReviewCard from "@/components/ReviewCard.jsx";
@@ -257,6 +258,7 @@ export default function ItemPage() {
                       Add to My Top 4
                     </Button>
                   )}
+                  {user && <ListenLaterButton item={item} />}
                 </div>
                 {favoriteMsg && <p className="text-xs text-muted-foreground">{favoriteMsg}</p>}
                 {playback && !playback.tracks.some(player.canPlay) && (

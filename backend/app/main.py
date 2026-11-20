@@ -26,6 +26,7 @@ from app.services.feed_service import FeedService
 from app.services.friend_service import FriendService
 from app.services.lastfm_client import LastfmClient
 from app.services.lastfm_service import LastfmService
+from app.services.library_service import LibraryService
 from app.services.moderation_service import ModerationService
 from app.services.notification_service import NotificationService
 from app.services.itunes_client import ITunesClient
@@ -130,7 +131,8 @@ def create_app(
         mailer = ResendMailer(config.RESEND_API_KEY, config.EMAIL_FROM) if config.RESEND_API_KEY else ConsoleMailer()
         if config.IS_PRODUCTION and not mailer.delivers:
             logging.getLogger("replayd").warning("RESEND_API_KEY isn't set: emails (password resets) only go to the log")
-    reviews = ReviewService(db, auth, catalog=catalog, profiles=profiles, notifications=notifications)
+    library = LibraryService(db, auth, catalog=catalog)
+    reviews = ReviewService(db, auth, catalog=catalog, profiles=profiles, notifications=notifications, library=library)
     # Listed in table-dependency order: Postgres only creates a table once the tables it references
     # exist (users first, then catalog_items, then everything that points at them).
     services = [
@@ -147,6 +149,7 @@ def create_app(
         BlockService(db, auth, profiles=profiles, friends=friends),
         EmailService(db, auth, accounts=accounts, mailer=mailer),
         notifications,
+        library,
     ]
     migrate(db, services)  # creates the tables on a new database, then applies any newer migrations
     for service in services:  # starting data, once every table exists

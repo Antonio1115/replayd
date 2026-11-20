@@ -123,6 +123,13 @@ MIGRATIONS: list[Migration] = [
                )""")),
         conn.execute("CREATE INDEX idx_notifications_user ON notifications (user_id, created_at)"),
     )),
+    Migration("0010", "Listen-later list (owned by the Library service)", lambda conn: conn.execute(
+        """CREATE TABLE listen_later (
+               user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+               item_id    TEXT NOT NULL REFERENCES catalog_items(item_id),
+               created_at TEXT NOT NULL,
+               PRIMARY KEY (user_id, item_id)
+           )""")),
 ]
 
 

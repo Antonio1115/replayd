@@ -321,6 +321,12 @@ so a change takes effect immediately.
 - The **Privacy Policy** page (`/privacy`) explains all of this in plain language and is linked from
   sign-up and Settings. Have it reviewed before a public launch.
 
+### Listen later
+
+"Listen later" on any album or song page saves it to your list (`/listen-later`, also linked from your
+profile). The list is private, and reviewing something takes it off. The Library service owns
+`listen_later`; the Review service calls it directly when you post a review. It's part of the data export.
+
 ### Likes
 
 The heart under a review likes it (not your own, and only reviews you can see). Review responses include
