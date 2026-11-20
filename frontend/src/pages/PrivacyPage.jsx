@@ -97,6 +97,10 @@ export default function PrivacyPage() {
           <strong>Last.fm:</strong> only if you connect it, under Last.fm's own privacy policy.
         </p>
         <p>
+          <strong>Have I Been Pwned:</strong> when you choose a password, we check it against known data breaches.
+          Only the first 5 characters of a one-way hash of it are sent, never the password itself.
+        </p>
+        <p>
           <strong>Hosting and database providers</strong> run the servers and store the data. Data is encrypted in
           transit (HTTPS) and at rest by the database provider.
         </p>

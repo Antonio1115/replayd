@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import AlbumArt from "@/components/AlbumArt.jsx";
 import AccountSettings from "@/components/AccountSettings.jsx";
 import BlockedAccounts from "@/components/BlockedAccounts.jsx";
+import ChangePassword from "@/components/ChangePassword.jsx";
 import LastfmSettings from "@/components/LastfmSettings.jsx";
 import PrivacySettings from "@/components/PrivacySettings.jsx";
 import UserAvatar from "@/components/UserAvatar.jsx";
@@ -228,6 +229,7 @@ export default function EditProfilePage() {
     {/* These save on their own, separately from the profile form above. */}
     <h2 className="mt-4 text-lg font-bold tracking-tight">Privacy &amp; account</h2>
     <PrivacySettings />
+    <ChangePassword />
     <BlockedAccounts />
     <AccountSettings />
     </div>

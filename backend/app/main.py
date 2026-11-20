@@ -11,6 +11,7 @@ from app import config
 from app.db import open_database
 from app.migrations import migrate
 from app.monitor import install_monitor
+from app.passwords import BreachChecker
 from app.security import AuthGuard, TokenSigner
 from app.services.account_service import AccountService
 from app.services.activity_service import ActivityService
@@ -81,6 +82,7 @@ def create_app(
     preload_charts: bool | None = None,
     lastfm: LastfmClient | None = None,
     admin: tuple[str, str] | None = None,
+    breaches: BreachChecker | None = None,
 ) -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -107,7 +109,8 @@ def create_app(
     lastfm_service = LastfmService(db, auth, client=lastfm, signer=auth.signer)
     profiles = ProfileService(db, auth, activity=activity)
     activity.profiles = profiles  # each calls the other: Top 4 activity, and the listening-sharing switch
-    accounts = AuthService(db, auth, profiles=profiles, admin=admin)
+    breaches = breaches or BreachChecker(enabled=config.CHECK_LEAKED_PASSWORDS)
+    accounts = AuthService(db, auth, profiles=profiles, admin=admin, breaches=breaches)
     friends = FriendService(db, auth, profiles=profiles, lastfm=lastfm_service)
     reviews = ReviewService(db, auth, catalog=catalog, profiles=profiles)
     # Listed in table-dependency order: Postgres only creates a table once the tables it references
@@ -139,6 +142,7 @@ def create_app(
         await asyncio.gather(*startup_tasks, return_exceptions=True)
         await itunes.close()
         await lastfm.close()
+        breaches.close()
         db.close()
 
     docs = config.SHOW_API_DOCS  # off in production unless REPLAYD_API_DOCS=1

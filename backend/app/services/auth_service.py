@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app import config, security
+from app.passwords import BreachChecker
 from app.db import Database, IntegrityError, utc_now
 from app.security import (
     SESSION_COOKIE,
@@ -35,6 +36,11 @@ SIGNUPS_PER_COMPUTER = 10  # per hour
 class Credentials(BaseModel):
     username: str = Field(min_length=3, max_length=20)
     password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=128)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=128)
 
 
 class LoginRequest(BaseModel):
@@ -105,10 +111,14 @@ def _stand_in_hash() -> str:
 class AuthService(Service):
     name = "auth"
 
-    def __init__(self, *args, profiles: ProfileService, admin: tuple[str, str] | None = None, **kwargs):
+    def __init__(
+        self, *args, profiles: ProfileService, admin: tuple[str, str] | None = None,
+        breaches: BreachChecker | None = None, **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         self.profiles = profiles  # direct dependency: sign-up creates the profile
         self.bootstrap_admin = admin
+        self.breaches = breaches or BreachChecker(enabled=False)
         self.login_attempts = RateLimiter(FAILED_LOGINS_PER_ACCOUNT, 15 * 60)
         self.login_attempts_by_ip = RateLimiter(FAILED_LOGINS_PER_COMPUTER, 15 * 60)
         self.signups = RateLimiter(SIGNUPS_PER_COMPUTER, 60 * 60)
@@ -203,8 +213,7 @@ class AuthService(Service):
                                 headers={"Retry-After": str(wait)})
         if not USERNAME_PATTERN.match(username):
             raise HTTPException(422, "Username may only contain letters, numbers and underscores")
-        if password.lower() == username.lower():
-            raise HTTPException(422, "Password can't be the same as your username")
+        self._check_new_password(username, password)
         created_at = utc_now()
         try:
             with self.db.connect() as conn:
@@ -246,6 +255,27 @@ class AuthService(Service):
             self.login_attempts.reset(account_key)
             return self._start_session(conn, self._user(row), request, response)
 
+    def _check_new_password(self, username: str, password: str) -> None:
+        if password.lower() == username.lower():
+            raise HTTPException(422, "Password can't be the same as your username")
+        if self.breaches.times_leaked(password):
+            raise HTTPException(
+                422,
+                "This password has appeared in a data breach, so attackers try it first. Please choose a different one.",
+            )
+
+    def change_password(self, user: CurrentUser, change: PasswordChange, request: Request, response: Response) -> dict:
+        """Needs the current password. Ends every other session, so a stolen login stops working."""
+        with self.db.read() as conn:
+            row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user.id,)).fetchone()
+        if not verify_password(change.current_password, row["password_hash"]):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Current password is incorrect")
+        self._check_new_password(user.username, change.new_password)
+        with self.db.connect() as conn:
+            conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(change.new_password), user.id))
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (user.id,))
+            return self._start_session(conn, user, request, response)  # this device stays logged in
+
     def end_sessions(self, request: Request, response: Response, everywhere: bool) -> None:
         token, _ = session_token(request)
         session_id = self.auth.signer.session_id(token) if token else None
@@ -280,6 +310,14 @@ class AuthService(Service):
         def logout_everywhere(request: Request, response: Response, _: CurrentUser = Depends(self.auth.required)):
             """End every session for this account, on all devices."""
             self.end_sessions(request, response, everywhere=True)
+
+        password_limit = self.auth.limited(10, 3600, "Too many password changes. Try again later.")
+
+        @api.put("/password")
+        def change_password(
+            change: PasswordChange, request: Request, response: Response, user: CurrentUser = Depends(password_limit)
+        ):
+            return self.change_password(user, change, request, response)
 
         @api.get("/me")
         def me(user: CurrentUser = Depends(self.auth.required)):
