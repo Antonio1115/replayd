@@ -48,6 +48,13 @@ export const api = {
   twoFactorEnable: (code) => request("/auth/2fa/enable", { method: "POST", body: { code } }),
   twoFactorDisable: (password, code) => request("/auth/2fa/disable", { method: "POST", body: { password, code } }),
   twoFactorRecoveryCodes: (code) => request("/auth/2fa/recovery-codes", { method: "POST", body: { code } }),
+  emailStatus: () => request("/account/email"),
+  setEmail: (email, password) => request("/account/email", { method: "PUT", body: { email, password } }),
+  resendEmail: () => request("/account/email/resend", { method: "POST" }),
+  verifyEmail: (token) => request("/auth/email/verify", { method: "POST", body: { token } }),
+  forgotPassword: (email) => request("/auth/password/forgot", { method: "POST", body: { email } }),
+  resetPassword: (token, newPassword) =>
+    request("/auth/password/reset", { method: "POST", body: { token, new_password: newPassword } }),
   sessions: () => request("/auth/sessions"),
   endSession: (id) => request(`/auth/sessions/${enc(id)}`, { method: "DELETE" }),
   changePassword: (currentPassword, newPassword) =>

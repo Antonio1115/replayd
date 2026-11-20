@@ -69,6 +69,27 @@ MIGRATIONS: list[Migration] = [
                )"""
         ),
     )),
+    Migration("0006", "Email addresses and email links (owned by the Email service)", lambda conn: (
+        conn.execute(
+            """CREATE TABLE user_emails (
+                   user_id     INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                   email       TEXT NOT NULL,
+                   verified_at TEXT,
+                   updated_at  TEXT NOT NULL
+               )"""
+        ),
+        conn.execute("CREATE UNIQUE INDEX idx_user_emails_email ON user_emails (lower(email))"),
+        conn.execute(
+            """CREATE TABLE email_tokens (
+                   token_hash TEXT PRIMARY KEY,
+                   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                   purpose    TEXT NOT NULL CHECK (purpose IN ('verify', 'reset')),
+                   email      TEXT NOT NULL,
+                   expires_at REAL NOT NULL,
+                   used_at    TEXT
+               )"""
+        ),
+    )),
 ]
 
 

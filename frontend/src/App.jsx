@@ -15,6 +15,10 @@ import GenrePage from "@/pages/GenrePage.jsx";
 import PrivacyPage from "@/pages/PrivacyPage.jsx";
 import MonitorPage from "@/pages/MonitorPage.jsx";
 import ModerationPage from "@/pages/ModerationPage.jsx";
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "@/pages/EmailLinkPages.jsx";
+
+// Pages shown on their own, without the top bar, player and tabs.
+const BARE_PAGES = ["/login", "/forgot-password", "/reset-password", "/verify-email"];
 
 function MyProfile() {
   const { user, loading } = useAuth();
@@ -24,7 +28,7 @@ function MyProfile() {
 
 export default function App() {
   const { pathname } = useLocation();
-  const bare = pathname === "/login";
+  const bare = BARE_PAGES.includes(pathname);
   const { current } = usePlayer();
 
   return (
@@ -45,6 +49,9 @@ export default function App() {
           <Route path="/item/:itemId" element={<ItemPage />} />
           <Route path="/genre/:slug" element={<GenrePage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/u/:username" element={<ProfilePage />} />
           <Route path="/profile" element={<MyProfile />} />
           <Route

@@ -38,6 +38,12 @@ PORT = int(os.getenv("PORT", "8000"))
 FORWARDED_ALLOW_IPS = os.getenv("FORWARDED_ALLOW_IPS", "127.0.0.1")
 MIN_SECRET_LENGTH = 32
 
+# Email (verification and password resets). Without RESEND_API_KEY, emails are written to the server log.
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+EMAIL_FROM = os.getenv("REPLAYD_EMAIL_FROM", "Replayd <onboarding@resend.dev>")
+# The site's public address, for links in emails (e.g. https://replayd.app). Defaults to the request's.
+PUBLIC_URL = os.getenv("REPLAYD_PUBLIC_URL", "")
+
 # Refuse new passwords that appear in known data breaches (only a 5-character hash prefix is sent).
 CHECK_LEAKED_PASSWORDS = os.getenv("REPLAYD_CHECK_LEAKED_PASSWORDS", "1").lower() not in ("0", "false", "no")
 

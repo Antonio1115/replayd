@@ -11,6 +11,7 @@ from app import config
 from app.db import open_database
 from app.migrations import migrate
 from app.monitor import install_monitor
+from app.email import ConsoleMailer, ResendMailer
 from app.passwords import BreachChecker
 from app.security import AuthGuard, TokenSigner
 from app.services.account_service import AccountService
@@ -18,6 +19,7 @@ from app.services.activity_service import ActivityService
 from app.services.auth_service import AuthService
 from app.services.block_service import BlockService
 from app.services.catalog_service import CatalogService
+from app.services.email_service import EmailService
 from app.services.feed_service import FeedService
 from app.services.friend_service import FriendService
 from app.services.lastfm_client import LastfmClient
@@ -83,6 +85,7 @@ def create_app(
     lastfm: LastfmClient | None = None,
     admin: tuple[str, str] | None = None,
     breaches: BreachChecker | None = None,
+    mailer=None,
 ) -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -112,6 +115,10 @@ def create_app(
     breaches = breaches or BreachChecker(enabled=config.CHECK_LEAKED_PASSWORDS)
     accounts = AuthService(db, auth, profiles=profiles, admin=admin, breaches=breaches)
     friends = FriendService(db, auth, profiles=profiles, lastfm=lastfm_service)
+    if mailer is None:
+        mailer = ResendMailer(config.RESEND_API_KEY, config.EMAIL_FROM) if config.RESEND_API_KEY else ConsoleMailer()
+        if config.IS_PRODUCTION and not mailer.delivers:
+            logging.getLogger("replayd").warning("RESEND_API_KEY isn't set: emails (password resets) only go to the log")
     reviews = ReviewService(db, auth, catalog=catalog, profiles=profiles)
     # Listed in table-dependency order: Postgres only creates a table once the tables it references
     # exist (users first, then catalog_items, then everything that points at them).
@@ -127,6 +134,7 @@ def create_app(
         AccountService(db, auth, catalog=catalog),
         ModerationService(db, auth, reviews=reviews, accounts=accounts, profiles=profiles, catalog=catalog),
         BlockService(db, auth, profiles=profiles, friends=friends),
+        EmailService(db, auth, accounts=accounts, mailer=mailer),
     ]
     migrate(db, services)  # creates the tables on a new database, then applies any newer migrations
     for service in services:  # starting data, once every table exists
