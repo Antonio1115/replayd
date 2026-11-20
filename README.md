@@ -301,13 +301,21 @@ so a change takes effect immediately.
 
 ### Deployment checklist
 
-1. A managed Postgres (`DATABASE_URL` with `sslmode=require`).
-2. A long random `REPLAYD_SECRET` (for example `python -c "import secrets; print(secrets.token_hex(32))"`).
-3. `REPLAYD_ADMIN_USERNAME` / `REPLAYD_ADMIN_PASSWORD` for the first admin (a strong password).
-4. HTTPS in front of the app (most hosts provide it). Run uvicorn with `--proxy-headers` behind the host's
-   proxy so cookies get the `Secure` flag and rate limits see visitors' real addresses.
-5. Optional: Last.fm keys, and the Last.fm callback URL updated to the deployed address.
-6. Run the test suite against a Postgres test database before each release.
+1. `REPLAYD_ENV=production`. The server then refuses to start without the next two settings, always marks
+   the login cookie HTTPS-only, and turns off the interactive API docs (`REPLAYD_API_DOCS=1` brings them back).
+2. A managed Postgres (`DATABASE_URL` with `sslmode=require`).
+3. A long random `REPLAYD_SECRET`, at least 32 characters (for example
+   `python -c "import secrets; print(secrets.token_hex(32))"`). It must stay the same across deploys, or
+   everyone gets logged out.
+4. `REPLAYD_ADMIN_USERNAME` / `REPLAYD_ADMIN_PASSWORD` for the first admin (a strong password).
+5. `HOST=0.0.0.0` so the host's proxy can reach the server, HTTPS in front of it (most hosts provide it),
+   and `FORWARDED_ALLOW_IPS` set to the proxy's address (or `*` when the app can only be reached through
+   the proxy). `run.py` trusts `X-Forwarded-For` / `X-Forwarded-Proto` from those addresses, so rate limits
+   see visitors' real addresses and HTTPS requests are recognized.
+6. Optional: Last.fm keys, and the Last.fm callback URL updated to the deployed address.
+7. Run the test suite against a Postgres test database before each release.
+
+`GET /api/health` answers `{"status": "ok"}` for the host's health checks and reveals nothing else.
 
 ### Preloaded music and the Home page
 

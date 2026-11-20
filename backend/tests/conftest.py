@@ -29,6 +29,8 @@ def _ignore_personal_settings(monkeypatch):
 
     for name in ("DATABASE_URL", "ADMIN_USERNAME", "ADMIN_PASSWORD", "LASTFM_API_KEY", "LASTFM_SHARED_SECRET"):
         monkeypatch.setattr(config, name, "")
+    monkeypatch.setattr(config, "IS_PRODUCTION", False)
+    monkeypatch.setattr(config, "SHOW_API_DOCS", True)
 
 
 @pytest.fixture(autouse=True)

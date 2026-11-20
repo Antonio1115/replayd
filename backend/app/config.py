@@ -24,6 +24,20 @@ def load_env_file(path: Path) -> None:
 # Private settings such as API keys can live in backend/.env (git-ignored) instead of the terminal.
 load_env_file(BASE_DIR / ".env")
 
+# REPLAYD_ENV=production turns on the checks for a public server: a real secret and database are
+# required, login cookies are always HTTPS-only, and the interactive API docs are off.
+ENVIRONMENT = os.getenv("REPLAYD_ENV", "development").strip().lower()
+IS_PRODUCTION = ENVIRONMENT == "production"
+SHOW_API_DOCS = os.getenv("REPLAYD_API_DOCS", "0" if IS_PRODUCTION else "1").lower() in ("1", "true", "yes")
+
+# Where the server listens. Locally only this computer can reach it; in a container use HOST=0.0.0.0.
+HOST = os.getenv("HOST", "127.0.0.1")
+PORT = int(os.getenv("PORT", "8000"))
+# Proxies trusted to report the visitor's real address and HTTPS (X-Forwarded-For / -Proto). Behind a
+# hosting platform's load balancer, where the app can only be reached through it, use "*".
+FORWARDED_ALLOW_IPS = os.getenv("FORWARDED_ALLOW_IPS", "127.0.0.1")
+MIN_SECRET_LENGTH = 32
+
 DB_PATH = Path(os.getenv("REPLAYD_DB", BASE_DIR / "replayd_cs.db"))
 # A postgresql:// URL (for example from Neon) switches the server to Postgres. Without it, the server
 # uses the SQLite file above, which is handy for local development.
@@ -48,8 +62,28 @@ ADMIN_PASSWORD = os.getenv("REPLAYD_ADMIN_PASSWORD", "")
 PRELOAD_CHARTS = os.getenv("REPLAYD_PRELOAD_CHARTS", "1") not in ("0", "false", "no")
 
 
+class ConfigError(RuntimeError):
+    """A setting that a production server must have is missing or unsafe."""
+
+
+def check_production(database_url: str) -> None:
+    """Refuse to start a production server that would lose its data."""
+    if not IS_PRODUCTION:
+        return
+    if not database_url.startswith(("postgresql://", "postgres://")):
+        raise ConfigError("REPLAYD_ENV=production needs DATABASE_URL set to a PostgreSQL database "
+                          "(a SQLite file in a container is lost on every deploy).")
+
+
 def load_secret() -> str:
     env_secret = os.getenv("REPLAYD_SECRET")
+    if IS_PRODUCTION and len(env_secret or "") < MIN_SECRET_LENGTH:
+        # A generated secret would be written into the container and lost on the next deploy, logging
+        # everyone out; several instances would each make their own and reject each other's logins.
+        raise ConfigError(
+            f"REPLAYD_ENV=production needs REPLAYD_SECRET set to at least {MIN_SECRET_LENGTH} random characters "
+            "(for example: python -c \"import secrets; print(secrets.token_hex(32))\")."
+        )
     if env_secret:
         return env_secret
     secret_file = BASE_DIR / ".replayd_secret"
