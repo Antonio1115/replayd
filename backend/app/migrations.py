@@ -42,6 +42,8 @@ class Migration:
 
 MIGRATIONS: list[Migration] = [
     Migration("0001", "Baseline: every table as of the move to versioned migrations", baseline=True),
+    Migration("0002", "Reviews can be edited: remember when", lambda conn: conn.execute(
+        "ALTER TABLE reviews ADD COLUMN edited_at TEXT")),
 ]
 
 

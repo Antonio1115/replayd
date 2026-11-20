@@ -10,7 +10,7 @@ from app.services.base import Service
 def test_new_database_gets_the_baseline(tmp_path):
     create_app(db_path=tmp_path / "t.db", secret="s", preload_charts=False)
     db = db_module.open_database(tmp_path / "t.db")
-    assert list(migrations.applied(db)) == ["0001"]
+    assert list(migrations.applied(db)) == [m.version for m in migrations.MIGRATIONS]
 
 
 def test_baseline_only_runs_once(tmp_path, monkeypatch):

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ban, Eye, EyeOff, Eraser, Flag, MoreHorizontal, RotateCcw } from "lucide-react";
+import { Ban, Eye, EyeOff, Eraser, Flag, MoreHorizontal, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { api } from "@/api.js";
 import { useAuth } from "@/auth.jsx";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorAlert } from "@/components/PageStates.jsx";
+import { DeleteReviewDialog, EditReviewDialog } from "@/components/ReviewEditDialogs.jsx";
 
 export const REPORT_REASONS = [
   { value: "spam", label: "Spam or scam" },
@@ -235,27 +236,38 @@ function MenuButton({ label, className }) {
   );
 }
 
-/** "…" menu on a review: Report, and for admins Hide / Unhide. */
-export function ReviewMenu({ review, onChange, className }) {
+/** "…" menu on a review: Edit / Delete on your own, Report on others', and for admins Hide / Unhide. */
+export function ReviewMenu({ review, onChange, onDeleted, className }) {
   const { user, isAdmin } = useAuth();
   const [reporting, setReporting] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [action, setAction] = useState(null);
   const mine = user && user.username === review.username;
-  if (!user || (mine && !isAdmin)) return null;
+  if (!user) return null;
 
   return (
     <>
       <DropdownMenu>
         <MenuButton label="Review options" className={className} />
         <DropdownMenuContent align="end">
-          {!mine && (
+          {mine ? (
+            <>
+              <DropdownMenuItem onSelect={() => setEditing(true)}>
+                <Pencil /> Edit review
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+                <Trash2 /> Delete review
+              </DropdownMenuItem>
+            </>
+          ) : (
             <DropdownMenuItem onSelect={() => setReporting(true)}>
               <Flag /> Report review
             </DropdownMenuItem>
           )}
           {isAdmin && (
             <>
-              {!mine && <DropdownMenuSeparator />}
+              <DropdownMenuSeparator />
               <DropdownMenuLabel>Moderator</DropdownMenuLabel>
               {review.hidden ? (
                 <DropdownMenuItem onSelect={() => setAction(reviewActions.unhide(review))}>
@@ -272,6 +284,12 @@ export function ReviewMenu({ review, onChange, className }) {
       </DropdownMenu>
       <ReportDialog open={reporting} onOpenChange={setReporting} target={{ target_type: "review", review_id: review.id }} what="review" />
       <ActionDialog action={action} onOpenChange={(open) => !open && setAction(null)} onDone={onChange} />
+      {mine && (
+        <>
+          <EditReviewDialog review={review} open={editing} onOpenChange={setEditing} onSaved={onChange} />
+          <DeleteReviewDialog review={review} open={deleting} onOpenChange={setDeleting} onDeleted={() => onDeleted?.()} />
+        </>
+      )}
     </>
   );
 }
