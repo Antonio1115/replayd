@@ -30,6 +30,6 @@ class FeedService(Service):
                     f"WHERE f.follower_id = ? AND {visible_review_sql('r')} ORDER BY r.created_at DESC LIMIT ?",
                     (user.id, *review_params(user), limit),
                 ).fetchall()
-                return with_avatars(self.profiles, conn, rows)
+                return with_avatars(self.profiles, conn, rows, user.id)
 
         return api

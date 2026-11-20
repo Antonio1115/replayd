@@ -5,6 +5,7 @@ import { formatDate } from "@/api.js";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ReviewMenu } from "@/components/ModerationMenu.jsx";
+import LikeButton from "@/components/LikeButton.jsx";
 import AlbumArt from "@/components/AlbumArt.jsx";
 import { Stars } from "@/components/Stars.jsx";
 import UserAvatar from "@/components/UserAvatar.jsx";
@@ -63,6 +64,7 @@ export default function ReviewCard({ review: initial, showItem = true, showUser 
           )}
           <Stars value={review.rating} size="sm" />
           {review.body && <p className="mt-1 whitespace-pre-wrap break-words">{review.body}</p>}
+          {!review.hidden && <LikeButton key={review.id} review={review} />}
         </div>
       </CardContent>
     </Card>
