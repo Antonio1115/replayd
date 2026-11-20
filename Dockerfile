@@ -3,7 +3,7 @@
 #   docker run -p 8000:8000 --env-file backend/.env -e REPLAYD_ENV=production replayd
 
 # ---- 1. build the frontend -------------------------------------------------------------------
-FROM node:22-alpine AS frontend
+FROM node:26-alpine AS frontend
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
