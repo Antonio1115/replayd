@@ -36,7 +36,7 @@ def test_production_hides_api_docs_and_uses_https_only_cookies(production, tmp_p
         # /docs then falls through to the web app's own page (if it's built), not the API docs.
         assert "swagger" not in client.get("/docs").text.lower()
         assert "openapi" not in client.get("/openapi.json").text.lower()
-        response = client.post("/api/auth/register", json={"username": "alice", "password": "secret123"})
+        response = client.post("/api/auth/register", json={"accept_terms": True, "username": "alice", "password": "secret123"})
         assert "secure" in response.headers["set-cookie"].lower()
 
 

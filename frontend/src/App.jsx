@@ -8,6 +8,7 @@ import { usePlayer } from "@/player.jsx";
 import HomePage from "@/pages/HomePage.jsx";
 import { ListSkeleton } from "@/components/PageStates.jsx";
 import ErrorBoundary from "@/components/ErrorBoundary.jsx";
+import SiteFooter from "@/components/SiteFooter.jsx";
 
 // Home loads with the app; every other page is downloaded the first time someone opens it.
 const LoginPage = lazy(() => import("@/pages/LoginPage.jsx"));
@@ -21,6 +22,7 @@ const PrivacyPage = lazy(() => import("@/pages/PrivacyPage.jsx"));
 const MonitorPage = lazy(() => import("@/pages/MonitorPage.jsx"));
 const ModerationPage = lazy(() => import("@/pages/ModerationPage.jsx"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage.jsx"));
+const TermsPage = lazy(() => import("@/pages/TermsPage.jsx"));
 const emailPages = () => import("@/pages/EmailLinkPages.jsx");
 const ForgotPasswordPage = lazy(() => emailPages().then((m) => ({ default: m.ForgotPasswordPage })));
 const ResetPasswordPage = lazy(() => emailPages().then((m) => ({ default: m.ResetPasswordPage })));
@@ -60,6 +62,7 @@ export default function App() {
           <Route path="/item/:itemId" element={<ItemPage />} />
           <Route path="/genre/:slug" element={<GenrePage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
@@ -102,6 +105,7 @@ export default function App() {
         </Suspense>
         </ErrorBoundary>
         </div>
+        {!bare && <SiteFooter />}
       </main>
       {!bare && <PlayerBar />}
       {!bare && <BottomNav />}

@@ -90,6 +90,8 @@ MIGRATIONS: list[Migration] = [
                )"""
         ),
     )),
+    Migration("0007", "Remember when each account accepted the Terms", lambda conn: conn.execute(
+        "ALTER TABLE users ADD COLUMN terms_accepted_at TEXT")),
 ]
 
 

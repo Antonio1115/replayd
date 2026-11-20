@@ -19,6 +19,7 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [challenge, setChallenge] = useState(""); // set when the account needs a two-factor code
   const [code, setCode] = useState("");
+  const [agreed, setAgreed] = useState(false); // 13+ and the Terms, needed to sign up
 
   async function run(action) {
     setError("");
@@ -151,7 +152,7 @@ export default function LoginPage() {
                 type="button"
                 variant="secondary"
                 size="lg"
-                disabled={busy || !username || !password}
+                disabled={busy || !username || !password || !agreed}
                 onClick={() =>
                   password.length < 8
                     ? setError("Passwords need at least 8 characters.")
@@ -162,13 +163,26 @@ export default function LoginPage() {
               >
                 Create Account
               </Button>
-              <p className="text-center text-xs text-muted-foreground">
-                New passwords need at least 8 characters. By creating an account you agree to the{" "}
-                <Link to="/privacy" className="font-medium text-primary hover:underline">
-                  Privacy Policy
-                </Link>
-                .
-              </p>
+              <label className="flex items-start gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  aria-label="I'm 13 or older and agree to the Terms of Service and Privacy Policy"
+                  className="mt-0.5 size-4 shrink-0 accent-primary"
+                />
+                <span>
+                  I'm 13 or older and agree to the{" "}
+                  <Link to="/terms" className="font-medium text-primary hover:underline">
+                    Terms of Service
+                  </Link>{" "}
+                  and{" "}
+                  <Link to="/privacy" className="font-medium text-primary hover:underline">
+                    Privacy Policy
+                  </Link>
+                  . New passwords need at least 8 characters.
+                </span>
+              </label>
             </form>
             )}
           </CardContent>

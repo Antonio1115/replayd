@@ -313,6 +313,11 @@ so a change takes effect immediately.
   album averages, then deletes the user row in the same transaction. Every table that references a user
   uses `ON DELETE CASCADE`, so the profile, picture, reviews, follows, friendships, activity, Last.fm link
   and sessions go with it.
+- The **Terms of Service** page (`/terms`) covers the 13+ age requirement, content ownership, the
+  community rules, moderation, and where the music data comes from. Signing up needs the "I'm 13 or older
+  and agree to the Terms and Privacy Policy" box (`accept_terms`, recorded as `users.terms_accepted_at`).
+  A footer on every page links both, and credits Apple Music and Last.fm; the player labels previews as
+  coming from Apple Music. Have both pages reviewed before a public launch.
 - The **Privacy Policy** page (`/privacy`) explains all of this in plain language and is linked from
   sign-up and Settings. Have it reviewed before a public launch.
 

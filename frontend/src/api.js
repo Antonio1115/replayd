@@ -37,7 +37,8 @@ async function request(path, { method = "GET", body } = {}) {
 const enc = encodeURIComponent;
 
 export const api = {
-  register: (username, password) => request("/auth/register", { method: "POST", body: { username, password } }),
+  register: (username, password) =>
+    request("/auth/register", { method: "POST", body: { username, password, accept_terms: true } }),
   login: (username, password) => request("/auth/login", { method: "POST", body: { username, password } }),
   me: () => request("/auth/me"),
   logout: () => request("/auth/logout", { method: "POST" }),

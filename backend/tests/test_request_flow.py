@@ -31,7 +31,7 @@ def client(tmp_path):
 
 
 def register(client, username):
-    response = client.post("/api/auth/register", json={"username": username, "password": "secret123"})
+    response = client.post("/api/auth/register", json={"accept_terms": True, "username": username, "password": "secret123"})
     assert response.status_code == 201, response.text
     # Tests authenticate with explicit headers, so drop the session cookie the server also set.
     client.cookies.clear()
@@ -43,7 +43,7 @@ def test_health_says_ok_and_nothing_else(client):
 
 
 def test_profile_exists_as_soon_as_account_is_created(client):
-    response = client.post("/api/auth/register", json={"username": "dana", "password": "secret123"})
+    response = client.post("/api/auth/register", json={"accept_terms": True, "username": "dana", "password": "secret123"})
     assert response.json()["user"] == {"id": response.json()["user"]["id"], "username": "dana", "is_admin": False}
     profile = client.get("/api/profiles/dana").json()
     assert profile["display_name"] == "dana" and profile["review_count"] == 0
@@ -125,8 +125,8 @@ def test_edit_profile_and_top_four(client):
 
 def test_auth_rules(client):
     register(client, "carol")
-    assert client.post("/api/auth/register", json={"username": "CAROL", "password": "secret123"}).status_code == 409
-    assert client.post("/api/auth/register", json={"username": "bad name", "password": "secret123"}).status_code == 422
+    assert client.post("/api/auth/register", json={"accept_terms": True, "username": "CAROL", "password": "secret123"}).status_code == 409
+    assert client.post("/api/auth/register", json={"accept_terms": True, "username": "bad name", "password": "secret123"}).status_code == 422
     assert client.post("/api/auth/login", json={"username": "carol", "password": "wrongpass"}).status_code == 401
     assert client.post("/api/reviews", json={**ALBUM, "rating": 3}).status_code == 401
     assert client.get("/api/feed").status_code == 401
