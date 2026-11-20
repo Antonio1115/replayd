@@ -55,6 +55,20 @@ MIGRATIONS: list[Migration] = [
         conn.execute("ALTER TABLE sessions ADD COLUMN device TEXT NOT NULL DEFAULT ''"),
         conn.execute("ALTER TABLE sessions ADD COLUMN last_seen_at TEXT"),
     )),
+    Migration("0005", "Two-factor login: authenticator secrets (encrypted) and recovery codes", lambda conn: (
+        conn.execute("ALTER TABLE users ADD COLUMN totp_secret TEXT"),
+        conn.execute("ALTER TABLE users ADD COLUMN totp_pending TEXT"),
+        conn.execute("ALTER TABLE users ADD COLUMN totp_enabled_at TEXT"),
+        conn.execute("ALTER TABLE users ADD COLUMN totp_last_step INTEGER"),
+        conn.execute(
+            """CREATE TABLE recovery_codes (
+                   user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                   code_hash TEXT NOT NULL,
+                   used_at   TEXT,
+                   PRIMARY KEY (user_id, code_hash)
+               )"""
+        ),
+    )),
 ]
 
 
