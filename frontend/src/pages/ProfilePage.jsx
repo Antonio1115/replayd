@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Camera, Lock, MessageSquare, Music, Pencil, Plus, UserCheck, UserPlus } from "lucide-react";
+import { Camera, CircleSlash, Lock, MessageSquare, Music, Pencil, Plus, UserCheck, UserPlus } from "lucide-react";
 import { api } from "@/api.js";
 import { useAuth } from "@/auth.jsx";
 import { Button } from "@/components/ui/button";
@@ -140,6 +140,18 @@ export default function ProfilePage() {
                 Edit Profile
               </Link>
             </Button>
+          ) : profile.blocked ? (
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={async () => {
+                await api.unblock(profile.username);
+                window.location.reload();
+              }}
+            >
+              <CircleSlash data-icon="inline-start" />
+              Unblock
+            </Button>
           ) : user ? (
             <div className="grid gap-2">
               <FriendButton
@@ -174,7 +186,15 @@ export default function ProfilePage() {
       </Card>
 
       <div className="grid content-start gap-4">
-      {!profile.can_view ? (
+      {profile.blocked ? (
+        <div className="grid justify-items-center gap-2 rounded-xl border border-dashed bg-card/50 px-6 py-12 text-center">
+          <CircleSlash className="size-8 text-primary/60" />
+          <h2 className="text-lg font-bold tracking-tight">You blocked this account</h2>
+          <p className="max-w-sm text-sm text-muted-foreground">
+            You won't see each other's reviews or activity. Unblock them to see their profile again.
+          </p>
+        </div>
+      ) : !profile.can_view ? (
         <div className="grid justify-items-center gap-2 rounded-xl border border-dashed bg-card/50 px-6 py-12 text-center">
           <Lock className="size-8 text-primary/60" />
           <h2 className="text-lg font-bold tracking-tight">This profile is private</h2>

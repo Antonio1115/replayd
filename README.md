@@ -294,6 +294,15 @@ so a change takes effect immediately.
 - The **Privacy Policy** page (`/privacy`) explains all of this in plain language and is linked from
   sign-up and Settings. Have it reviewed before a public launch.
 
+### Blocking
+
+From the "…" menu on a profile, **Block** hides two people from each other completely: neither sees the
+other's profile, reviews (on album pages, Recent, the feed) or activity, they don't find each other in
+search, and neither can follow or friend the other. Blocking also ends any follows and friendship between
+them, in the same transaction. The blocked person isn't told: the blocker's profile just looks like it
+doesn't exist. Unblock from the profile or from Settings → Blocked accounts. Admins can still see blocked
+accounts for moderation. The rule lives in `privacy.py` (`not_blocked_sql`), next to the privacy rules.
+
 ### Moderation
 
 - **Reporting**: the "…" menu on any review or profile has **Report**, with a reason (spam, harassment,

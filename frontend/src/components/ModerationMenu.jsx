@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ban, Eye, EyeOff, Eraser, Flag, MoreHorizontal, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { Ban, CircleSlash, Eye, EyeOff, Eraser, Flag, MoreHorizontal, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { api } from "@/api.js";
 import { useAuth } from "@/auth.jsx";
 import { cn } from "@/lib/utils";
@@ -294,13 +294,62 @@ export function ReviewMenu({ review, onChange, onDeleted, className }) {
   );
 }
 
-/** "…" menu on a profile: Report, and for admins Suspend / Reset profile. */
+/** Confirms blocking someone, and explains what it does. */
+function BlockDialog({ username, open, onOpenChange, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function block() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.block(username);
+      onOpenChange(false);
+      onDone?.();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Block {username}?</DialogTitle>
+          <DialogDescription>
+            You won't see each other's profiles, reviews or activity, and you'll stop following and being friends
+            with each other. They won't be told. You can unblock them any time in Settings.
+          </DialogDescription>
+        </DialogHeader>
+        {error && <ErrorAlert>{error}</ErrorAlert>}
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={block} disabled={busy}>
+            {busy ? "Blocking…" : "Block"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** "…" menu on a profile: Report and Block, and for admins Suspend / Reset profile. */
 export function UserMenu({ profile, onChange, className }) {
   const { user, isAdmin } = useAuth();
   const [reporting, setReporting] = useState(false);
+  const [blocking, setBlocking] = useState(false);
   const [action, setAction] = useState(null);
   if (!user || profile.is_me) return null;
   const name = profile.username;
+
+  async function unblock() {
+    await api.unblock(name);
+    onChange?.();
+  }
 
   return (
     <>
@@ -310,6 +359,15 @@ export function UserMenu({ profile, onChange, className }) {
           <DropdownMenuItem onSelect={() => setReporting(true)}>
             <Flag /> Report account
           </DropdownMenuItem>
+          {profile.blocked ? (
+            <DropdownMenuItem onSelect={unblock}>
+              <CircleSlash /> Unblock
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem variant="destructive" onSelect={() => setBlocking(true)}>
+              <CircleSlash /> Block
+            </DropdownMenuItem>
+          )}
           {isAdmin && (
             <>
               <DropdownMenuSeparator />
@@ -331,6 +389,7 @@ export function UserMenu({ profile, onChange, className }) {
         </DropdownMenuContent>
       </DropdownMenu>
       <ReportDialog open={reporting} onOpenChange={setReporting} target={{ target_type: "user", username: name }} what="account" />
+      <BlockDialog username={name} open={blocking} onOpenChange={setBlocking} onDone={onChange} />
       <ActionDialog action={action} onOpenChange={(open) => !open && setAction(null)} onDone={onChange} />
     </>
   );

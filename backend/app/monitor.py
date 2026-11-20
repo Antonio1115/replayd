@@ -26,6 +26,7 @@ SERVICE_BY_PREFIX = {
     "account": "account",
     "reports": "moderation",
     "moderation": "moderation",
+    "blocks": "blocks",
 }
 
 

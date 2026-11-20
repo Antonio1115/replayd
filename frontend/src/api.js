@@ -68,6 +68,9 @@ export const api = {
   updateProfile: (update) => request("/profiles/me", { method: "PUT", body: update }),
   uploadAvatar: (image) => request("/profiles/me/avatar", { method: "PUT", body: { image } }),
   deleteAvatar: () => request("/profiles/me/avatar", { method: "DELETE" }),
+  blocks: () => request("/blocks"),
+  block: (username) => request(`/blocks/${enc(username)}`, { method: "POST" }),
+  unblock: (username) => request(`/blocks/${enc(username)}`, { method: "DELETE" }),
   follow: (username) => request(`/profiles/${enc(username)}/follow`, { method: "POST" }),
   unfollow: (username) => request(`/profiles/${enc(username)}/follow`, { method: "DELETE" }),
 

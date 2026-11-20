@@ -15,6 +15,7 @@ from app.security import AuthGuard, TokenSigner
 from app.services.account_service import AccountService
 from app.services.activity_service import ActivityService
 from app.services.auth_service import AuthService
+from app.services.block_service import BlockService
 from app.services.catalog_service import CatalogService
 from app.services.feed_service import FeedService
 from app.services.friend_service import FriendService
@@ -107,6 +108,7 @@ def create_app(
     profiles = ProfileService(db, auth, activity=activity)
     activity.profiles = profiles  # each calls the other: Top 4 activity, and the listening-sharing switch
     accounts = AuthService(db, auth, profiles=profiles, admin=admin)
+    friends = FriendService(db, auth, profiles=profiles, lastfm=lastfm_service)
     reviews = ReviewService(db, auth, catalog=catalog, profiles=profiles)
     # Listed in table-dependency order: Postgres only creates a table once the tables it references
     # exist (users first, then catalog_items, then everything that points at them).
@@ -114,13 +116,14 @@ def create_app(
         accounts,
         catalog,
         profiles,
-        FriendService(db, auth, profiles=profiles, lastfm=lastfm_service),
+        friends,
         activity,
         lastfm_service,
         reviews,
         FeedService(db, auth, profiles=profiles),
         AccountService(db, auth, catalog=catalog),
         ModerationService(db, auth, reviews=reviews, accounts=accounts, profiles=profiles, catalog=catalog),
+        BlockService(db, auth, profiles=profiles, friends=friends),
     ]
     migrate(db, services)  # creates the tables on a new database, then applies any newer migrations
     for service in services:  # starting data, once every table exists
