@@ -69,8 +69,10 @@ export default function TopBar() {
                 aria-label="Log out"
                 className="text-muted-foreground"
                 onClick={async () => {
-                  await logout();
+                  // Leave the page first: on a logged-in-only page, logging out first would trigger its
+                  // "log in to see this" redirect before we get home.
                   navigate("/");
+                  await logout();
                 }}
               >
                 <LogOut data-icon="inline-start" />
