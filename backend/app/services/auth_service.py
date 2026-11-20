@@ -1,10 +1,11 @@
 import re
+import secrets
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
-from app import config
+from app import config, security
 from app.db import Database, IntegrityError, utc_now
 from app.security import (
     SESSION_COOKIE,
@@ -90,6 +91,17 @@ def list_admins(db: Database) -> list[str]:
         return [r["username"] for r in conn.execute("SELECT username FROM users WHERE is_admin = 1 ORDER BY username")]
 
 
+_STAND_IN = {}
+
+
+def _stand_in_hash() -> str:
+    """A hash of a random password with the current settings, made once and reused."""
+    key = security.PBKDF2_ITERATIONS
+    if key not in _STAND_IN:
+        _STAND_IN[key] = hash_password(secrets.token_urlsafe(16))
+    return _STAND_IN[key]
+
+
 class AuthService(Service):
     name = "auth"
 
@@ -115,6 +127,16 @@ class AuthService(Service):
             if existing:
                 conn.execute("UPDATE users SET is_admin = 1 WHERE id = ?", (existing["id"],))
                 return
+            # A new admin follows the same rules as everyone else's sign-up.
+            if not USERNAME_PATTERN.match(username):
+                raise config.ConfigError(
+                    f"REPLAYD_ADMIN_USERNAME {username!r} isn't a valid username: use 3-20 letters, numbers "
+                    "or underscores."
+                )
+            if len(password) < MIN_PASSWORD_LENGTH or password.lower() == username.lower():
+                raise config.ConfigError(
+                    f"REPLAYD_ADMIN_PASSWORD must be at least {MIN_PASSWORD_LENGTH} characters and not the username."
+                )
             created_at = utc_now()
             user_id = conn.execute(
                 "INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, 1, ?) RETURNING id",
@@ -210,7 +232,10 @@ class AuthService(Service):
                 "SELECT id, username, is_admin, password_hash, suspended_at FROM users WHERE lower(username) = lower(?)",
                 (username,),
             ).fetchone()
-            if row is None or not verify_password(password, row["password_hash"]):
+            # With no such user, still check the password against a stand-in hash, so a wrong username
+            # takes as long to reject as a wrong password and can't be used to find which usernames exist.
+            stored = row["password_hash"] if row else _stand_in_hash()
+            if not verify_password(password, stored) or row is None:
                 self.login_attempts.hit(account_key)
                 self.login_attempts_by_ip.hit(ip)
                 raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid username or password")
