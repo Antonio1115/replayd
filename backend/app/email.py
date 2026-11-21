@@ -5,6 +5,7 @@ Without it, emails are written to the server log instead, which is handy locally
 """
 
 import logging
+import re
 from dataclasses import dataclass
 
 import httpx
@@ -24,12 +25,14 @@ class ConsoleMailer:
 
     delivers = False
 
-    def __init__(self):
+    def __init__(self, redact: bool = False):
         self.sent: list[Email] = []
+        self.redact = redact  # production: logs aren't a safe place for working reset links
 
     def send(self, email: Email) -> None:
         self.sent.append(email)
-        log.warning("Email not sent (no RESEND_API_KEY). To: %s | %s\n%s", email.to, email.subject, email.text)
+        text = re.sub(r"token=[\w-]+", "token=[hidden]", email.text) if self.redact else email.text
+        log.warning("Email not sent (no RESEND_API_KEY). To: %s | %s\n%s", email.to, email.subject, text)
 
 
 class ResendMailer:

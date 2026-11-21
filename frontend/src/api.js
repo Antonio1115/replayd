@@ -41,6 +41,7 @@ export const api = {
     request("/auth/register", { method: "POST", body: { username, password, accept_terms: true } }),
   login: (username, password) => request("/auth/login", { method: "POST", body: { username, password } }),
   me: () => request("/auth/me"),
+  session: () => request("/auth/session"),
   logout: () => request("/auth/logout", { method: "POST" }),
   logoutEverywhere: () => request("/auth/logout-all", { method: "POST" }),
   loginTwoFactor: (challenge, code) => request("/auth/login/2fa", { method: "POST", body: { challenge, code } }),

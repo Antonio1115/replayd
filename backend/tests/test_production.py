@@ -24,10 +24,14 @@ def test_production_needs_a_real_secret(production, monkeypatch):
     assert config.load_secret() == "x" * 64
 
 
-def test_production_needs_postgres(production):
+def test_production_needs_postgres_and_a_public_url(production, monkeypatch):
+    monkeypatch.setattr(config, "PUBLIC_URL", "https://replayd.example")
     with pytest.raises(config.ConfigError):
         config.check_production("")
     config.check_production("postgresql://user@host/db")
+    monkeypatch.setattr(config, "PUBLIC_URL", "")
+    with pytest.raises(config.ConfigError):
+        config.check_production("postgresql://user@host/db")
 
 
 def test_production_hides_api_docs_and_uses_https_only_cookies(production, tmp_path):

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
+from app import config
 from app.db import utc_now
 from app.security import CurrentUser, TokenSigner
 from app.services.base import Service
@@ -134,7 +135,7 @@ class LastfmService(Service):
             require_configured()
             # The state ties Last.fm's redirect back to this Replayd user (the redirect has no login header).
             state = self.signer.sign_claims({"purpose": STATE_PURPOSE, "sub": user.id}, STATE_TTL_SECONDS)
-            callback = f"{str(request.base_url).rstrip('/')}/api/lastfm/callback?state={state}"
+            callback = f"{config.site_url(request)}/api/lastfm/callback?state={state}"
             return {"url": self.client.auth_url(callback)}
 
         @api.get("/callback", include_in_schema=False)

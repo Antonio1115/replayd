@@ -68,7 +68,7 @@ class EmailService(Service):
         return email
 
     def _base_url(self, request: Request) -> str:
-        return (config.PUBLIC_URL or str(request.base_url)).rstrip("/")
+        return config.site_url(request)
 
     def _new_token(self, conn, user_id: int, purpose: str, email: str, ttl: int) -> str:
         token = secrets.token_urlsafe(32)
@@ -92,7 +92,8 @@ class EmailService(Service):
 
     def _send_verification(self, conn, user: CurrentUser, email: str, request: Request) -> None:
         token = self._new_token(conn, user.id, "verify", email, VERIFY_SECONDS)
-        link = f"{self._base_url(request)}/verify-email?token={token}"
+        # After "#": browsers never send that part to the server, so the token stays out of access logs.
+        link = f"{self._base_url(request)}/verify-email#token={token}"
         self.mailer.send(Email(
             to=email,
             subject="Confirm your email for Replayd",
@@ -166,7 +167,7 @@ class EmailService(Service):
             if row is None:
                 return
             token = self._new_token(conn, row["user_id"], "reset", row["email"], RESET_SECONDS)
-        link = f"{self._base_url(request)}/reset-password?token={token}"
+        link = f"{self._base_url(request)}/reset-password#token={token}"
         self.mailer.send(Email(
             to=row["email"],
             subject="Reset your Replayd password",

@@ -388,19 +388,22 @@ the test tools locally with `requirements-dev.txt`; the image only installs `req
 
 ### Deployment checklist
 
-1. `REPLAYD_ENV=production`. The server then refuses to start without the next two settings, always marks
+1. `REPLAYD_ENV=production`. The server then refuses to start without the next three settings, always marks
    the login cookie HTTPS-only, and turns off the interactive API docs (`REPLAYD_API_DOCS=1` brings them back).
 2. A managed Postgres (`DATABASE_URL` with `sslmode=require`).
-3. A long random `REPLAYD_SECRET`, at least 32 characters (for example
+3. `REPLAYD_PUBLIC_URL`, the site's `https://` address. Links in emails and the Last.fm callback are built
+   from it, never from the request's `Host` header (which a visitor could fake to send password-reset links
+   to their own site).
+4. A long random `REPLAYD_SECRET`, at least 32 characters (for example
    `python -c "import secrets; print(secrets.token_hex(32))"`). It must stay the same across deploys, or
    everyone gets logged out.
-4. `REPLAYD_ADMIN_USERNAME` / `REPLAYD_ADMIN_PASSWORD` for the first admin (a strong password).
-5. `HOST=0.0.0.0` so the host's proxy can reach the server, HTTPS in front of it (most hosts provide it),
+5. `REPLAYD_ADMIN_USERNAME` / `REPLAYD_ADMIN_PASSWORD` for the first admin (a strong password).
+6. `HOST=0.0.0.0` so the host's proxy can reach the server, HTTPS in front of it (most hosts provide it),
    and `FORWARDED_ALLOW_IPS` set to the proxy's address (or `*` when the app can only be reached through
    the proxy). `run.py` trusts `X-Forwarded-For` / `X-Forwarded-Proto` from those addresses, so rate limits
    see visitors' real addresses and HTTPS requests are recognized.
-6. Optional: Last.fm keys, and the Last.fm callback URL updated to the deployed address.
-7. Run the test suite against a Postgres test database before each release.
+7. Optional: Last.fm keys, and the Last.fm callback URL updated to the deployed address.
+8. Run the test suite against a Postgres test database before each release.
 
 `GET /api/health` answers `{"status": "ok"}` for the host's health checks and reveals nothing else.
 
