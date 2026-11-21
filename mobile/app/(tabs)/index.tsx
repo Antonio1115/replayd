@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { PLAYER_BAR_SPACE } from "@/components/PlayerBar";
 import Shelf from "@/components/Shelf";
 import { ErrorText } from "@/components/ui";
 import { api, type Shelf as ShelfData } from "@/lib/api";
@@ -53,7 +54,7 @@ export default function HomeScreen() {
         data={shelves ?? []}
         keyExtractor={(shelf) => shelf.id}
         renderItem={({ item }) => <Shelf shelf={item} />}
-        contentContainerStyle={{ paddingVertical: 16, gap: 28 }}
+        contentContainerStyle={{ paddingTop: 16, paddingBottom: PLAYER_BAR_SPACE + 16, gap: 28 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.primary} />}
         ListHeaderComponent={
           <View style={{ paddingHorizontal: 20, gap: 14 }}>
