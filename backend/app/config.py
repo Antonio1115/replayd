@@ -41,8 +41,9 @@ MIN_SECRET_LENGTH = 32
 # Email (verification and password resets). Without RESEND_API_KEY, emails are written to the server log.
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 EMAIL_FROM = os.getenv("REPLAYD_EMAIL_FROM", "Replayd <onboarding@resend.dev>")
-# The site's public address, for links in emails (e.g. https://replayd.app). Defaults to the request's.
-PUBLIC_URL = os.getenv("REPLAYD_PUBLIC_URL", "")
+# The site's public address, for links in emails and the Last.fm callback (e.g. https://replayd.app).
+# Required in production: links are never built from the request's Host header, which a visitor controls.
+PUBLIC_URL = os.getenv("REPLAYD_PUBLIC_URL", "").rstrip("/")
 
 # Error tracking (optional): a Sentry project's DSN. Errors only, no personal data.
 SENTRY_DSN = os.getenv("SENTRY_DSN", "")
@@ -85,6 +86,19 @@ def check_production(database_url: str) -> None:
     if not database_url.startswith(("postgresql://", "postgres://")):
         raise ConfigError("REPLAYD_ENV=production needs DATABASE_URL set to a PostgreSQL database "
                           "(a SQLite file in a container is lost on every deploy).")
+    if not PUBLIC_URL.startswith("https://"):
+        raise ConfigError("REPLAYD_ENV=production needs REPLAYD_PUBLIC_URL set to the site's https:// address "
+                          "(links in emails are built from it).")
+
+
+def site_url(request) -> str:
+    """The site's address for links that leave the site (emails, Last.fm). Uses REPLAYD_PUBLIC_URL; only
+    on a development server does it fall back to the address the request came in on."""
+    if PUBLIC_URL:
+        return PUBLIC_URL
+    if IS_PRODUCTION:  # check_production stops this at startup; never trust the Host header here
+        raise ConfigError("REPLAYD_PUBLIC_URL is not set")
+    return str(request.base_url).rstrip("/")
 
 
 def load_secret() -> str:

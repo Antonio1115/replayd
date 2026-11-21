@@ -34,7 +34,7 @@ def test_add_and_verify_email(mail):
 
     added = add_email(client, alice).json()
     assert added == {"email": "alice@example.com", "verified": False, "delivers": False}
-    assert mailer.sent[-1].to == "alice@example.com" and "/verify-email?token=" in mailer.sent[-1].text
+    assert mailer.sent[-1].to == "alice@example.com" and "/verify-email#token=" in mailer.sent[-1].text
 
     token = link_token(mailer)
     assert client.post("/api/auth/email/verify", json={"token": token}).json()["verified"] is True
@@ -61,7 +61,7 @@ def test_password_reset(mail):
     assert client.post("/api/auth/password/forgot", json={"email": "nobody@example.com"}).status_code == 202
     assert len(mailer.sent) == sent_before
     assert client.post("/api/auth/password/forgot", json={"email": "Alice@Example.com"}).status_code == 202
-    assert "/reset-password?token=" in mailer.sent[-1].text
+    assert "/reset-password#token=" in mailer.sent[-1].text
     token = link_token(mailer)
 
     assert client.post("/api/auth/password/reset", json={"token": token, "new_password": "brand-new-pass"}).status_code == 204

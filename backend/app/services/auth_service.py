@@ -529,6 +529,12 @@ class AuthService(Service):
         ):
             return self.change_password(user, change, request, response)
 
+        @api.get("/session")
+        def session(user: CurrentUser | None = Depends(self.auth.optional)):
+            """Who's logged in, or null. The web app calls this on every page load; unlike /me it doesn't
+            answer 401 for visitors, which browsers would print as an error in the console."""
+            return {"user": self._public(user) if user else None}
+
         @api.get("/me")
         def me(user: CurrentUser = Depends(self.auth.required)):
             return self._public(user)

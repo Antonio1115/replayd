@@ -1,6 +1,7 @@
 # Replayd: one container that serves the API and the built web app.
 #   docker build -t replayd .
-#   docker run -p 8000:8000 --env-file backend/.env -e REPLAYD_ENV=production replayd
+#   docker run -p 8000:8000 --env-file backend/.env replayd
+# Needs DATABASE_URL, REPLAYD_SECRET and REPLAYD_PUBLIC_URL (production checks are on).
 
 # ---- 1. build the frontend -------------------------------------------------------------------
 FROM node:26-alpine AS frontend

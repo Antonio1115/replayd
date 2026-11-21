@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Disc3, MailCheck } from "lucide-react";
 import { api } from "@/api.js";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ErrorAlert } from "@/components/PageStates.jsx";
+
+/** The token from an email link. Links put it after "#" (never sent to the server, so it stays out of
+ * logs); older links had "?token=". It's read once, then removed from the address bar and history. */
+function useLinkToken() {
+  const [token] = useState(() => {
+    const fromHash = new URLSearchParams(window.location.hash.slice(1)).get("token");
+    return fromHash || new URLSearchParams(window.location.search).get("token") || "";
+  });
+  useEffect(() => {
+    if (token) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [token]);
+  return token;
+}
 
 /** Centered card with the logo, used by the pages people reach from login or an email link. */
 function Shell({ title, description, children }) {
@@ -86,9 +99,8 @@ export function ForgotPasswordPage() {
 }
 
 export function ResetPasswordPage() {
-  const [params] = useSearchParams();
   const navigate = useNavigate();
-  const token = params.get("token") || "";
+  const token = useLinkToken();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -151,8 +163,7 @@ export function ResetPasswordPage() {
 }
 
 export function VerifyEmailPage() {
-  const [params] = useSearchParams();
-  const token = params.get("token") || "";
+  const token = useLinkToken();
   const [state, setState] = useState({ status: "checking" });
 
   useEffect(() => {

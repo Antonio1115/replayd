@@ -27,8 +27,8 @@ export function AuthProvider({ children }) {
   // The session cookie is sent automatically; ask the server who it belongs to.
   useEffect(() => {
     api
-      .me()
-      .then(setUser)
+      .session() // answers 200 with user: null for visitors, so nothing is logged as an error
+      .then((result) => setUser(result.user))
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);

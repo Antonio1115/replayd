@@ -128,7 +128,8 @@ def create_app(
     accounts = AuthService(db, auth, profiles=profiles, admin=admin, breaches=breaches)
     friends = FriendService(db, auth, profiles=profiles, lastfm=lastfm_service, notifications=notifications)
     if mailer is None:
-        mailer = ResendMailer(config.RESEND_API_KEY, config.EMAIL_FROM) if config.RESEND_API_KEY else ConsoleMailer()
+        mailer = ResendMailer(config.RESEND_API_KEY, config.EMAIL_FROM) if config.RESEND_API_KEY else ConsoleMailer(
+            redact=config.IS_PRODUCTION)
         if config.IS_PRODUCTION and not mailer.delivers:
             logging.getLogger("replayd").warning("RESEND_API_KEY isn't set: emails (password resets) only go to the log")
     library = LibraryService(db, auth, catalog=catalog)
