@@ -45,6 +45,10 @@ EMAIL_FROM = os.getenv("REPLAYD_EMAIL_FROM", "Replayd <onboarding@resend.dev>")
 # Required in production: links are never built from the request's Host header, which a visitor controls.
 PUBLIC_URL = os.getenv("REPLAYD_PUBLIC_URL", "").rstrip("/")
 
+# Development only: web origins allowed to call the API from another port, e.g. the Expo app running in a
+# browser (http://localhost:8081). The phone apps themselves don't need this.
+CORS_ORIGINS = [o.strip() for o in os.getenv("REPLAYD_CORS_ORIGINS", "").split(",") if o.strip()]
+
 # Error tracking (optional): a Sentry project's DSN. Errors only, no personal data.
 SENTRY_DSN = os.getenv("SENTRY_DSN", "")
 

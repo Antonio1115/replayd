@@ -48,6 +48,23 @@ are at http://127.0.0.1:8000/docs.
 For frontend development with hot reload, keep the backend running and run `npm run dev` in `frontend/`,
 then open http://localhost:5173 (API calls are proxied to port 8000).
 
+### Mobile app (`mobile/`)
+
+The iPhone and Android app is built with React Native and Expo, against the same API as the website.
+
+1. Install **Expo Go** on your phone (App Store / Google Play).
+2. Start the server so your phone can reach it, from `backend/`: `HOST=0.0.0.0 python run.py`
+   (PowerShell: `$env:HOST="0.0.0.0"; python run.py`). Windows may ask to allow Python on private networks.
+3. In `mobile/`, copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_URL` to your computer's address on the
+   Wi-Fi network (e.g. `http://192.168.1.20:8000`; find it with `ipconfig`).
+4. `npm install`, then `npx expo start`, and scan the QR code with your phone's camera (iPhone) or Expo Go
+   (Android). Phone and computer need to be on the same Wi-Fi.
+
+`npm run web` runs the same app in a browser (then also set `REPLAYD_CORS_ORIGINS=http://localhost:8081` for
+the server). The app sends `X-Replayd-Client: app` when it logs in: those logins last while the app is used
+at least every 60 days, keep their token in the phone's secure storage instead of a cookie, and show the
+phone's name under Settings → Where you're logged in.
+
 ### Tests
 
 ```bash

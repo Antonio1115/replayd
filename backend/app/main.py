@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -186,6 +187,10 @@ def create_app(
     app.state.db = db
     install_security_headers(app)
     app.add_middleware(GZipMiddleware, minimum_size=1000)  # JSON and built files, when the browser accepts it
+    if config.CORS_ORIGINS:  # development: the Expo app in a browser; logins there use tokens, not cookies
+        app.add_middleware(
+            CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"],
+        )
 
     @app.get("/api/health", tags=["health"])
     async def health():

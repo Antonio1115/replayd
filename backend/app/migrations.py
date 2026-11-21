@@ -130,6 +130,8 @@ MIGRATIONS: list[Migration] = [
                created_at TEXT NOT NULL,
                PRIMARY KEY (user_id, item_id)
            )""")),
+    Migration("0011", "Sessions know whether they belong to the mobile app", lambda conn: conn.execute(
+        "ALTER TABLE sessions ADD COLUMN client TEXT NOT NULL DEFAULT 'web'")),
 ]
 
 
