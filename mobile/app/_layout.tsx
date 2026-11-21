@@ -3,7 +3,9 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import PlayerBar from "@/components/PlayerBar";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { PlayerProvider } from "@/lib/player";
 import { useColors } from "@/lib/theme";
 
 /** Sends people to the login screens when logged out, and into the app once logged in. */
@@ -27,15 +29,22 @@ function Gate() {
       </View>
     );
   }
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.background } }} />;
+  return (
+    <View style={{ flex: 1 }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.background } }} />
+      {user && <PlayerBar />}
+    </View>
+  );
 }
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <StatusBar style="auto" />
-        <Gate />
+        <PlayerProvider>
+          <StatusBar style="auto" />
+          <Gate />
+        </PlayerProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

@@ -1,5 +1,6 @@
 import { Image } from "expo-image";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import { router } from "expo-router";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Item, Shelf as ShelfData } from "@/lib/api";
 import { radius, useColors } from "@/lib/theme";
 
@@ -8,7 +9,12 @@ const CARD = 140;
 function ItemCard({ item, rank }: { item: Item; rank?: number }) {
   const c = useColors();
   return (
-    <View style={{ width: CARD, gap: 6 }} accessible accessibilityLabel={`${item.title} by ${item.artist}`}>
+    <Pressable
+      onPress={() => router.push(`/item/${item.item_id}`)}
+      style={({ pressed }) => ({ width: CARD, gap: 6, opacity: pressed ? 0.7 : 1 })}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title} by ${item.artist}`}
+    >
       <View>
         {item.artwork_url ? (
           <Image source={item.artwork_url} style={[styles.art, { backgroundColor: c.secondary }]} contentFit="cover" transition={150} />
@@ -25,7 +31,7 @@ function ItemCard({ item, rank }: { item: Item; rank?: number }) {
       <Text numberOfLines={1} style={{ color: c.muted, fontSize: 12, marginTop: -4 }}>
         {item.item_type === "song" ? "Song" : "Album"} · {item.artist}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 

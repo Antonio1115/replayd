@@ -87,8 +87,63 @@ export type Item = {
   artwork_url: string | null;
   avg_rating: number | null;
   review_count: number;
+  release_date?: string | null;
+  album_title?: string | null;
+  genre?: string | null;
 };
 export type Shelf = { id: string; title: string; subtitle: string; items: Item[]; ranked: boolean };
+
+export type Track = {
+  item_id: string;
+  item_type: "song";
+  title: string;
+  artist: string;
+  album_title: string | null;
+  artwork_url: string | null;
+  track_number: number | null;
+  disc_number: number | null;
+  duration_ms: number | null;
+  preview_url: string | null;
+  apple_url: string | null;
+};
+export type Review = {
+  id: number;
+  user_id: number;
+  username: string;
+  avatar_url: string | null;
+  item_id: string;
+  item_type: "album" | "song";
+  title: string;
+  artist: string;
+  artwork_url: string | null;
+  rating: number;
+  body: string;
+  created_at: string;
+  edited_at: string | null;
+  hidden: boolean;
+  like_count: number;
+  liked_by_me: boolean;
+};
+export type Profile = {
+  user_id: number;
+  username: string;
+  display_name: string;
+  bio: string;
+  avatar_url: string | null;
+  favorite_albums: { item_id: string; title: string; artist: string; artwork_url: string | null }[];
+  followers_count: number;
+  following_count: number;
+  review_count: number;
+  friends_count: number;
+  is_me: boolean;
+  is_following: boolean;
+  friendship: "none" | "outgoing" | "incoming" | "friends";
+  can_view: boolean;
+  blocked?: boolean;
+};
+export type PersonResult = { user_id: number; username: string; display_name: string; avatar_url: string | null; followers_count: number };
+
+const enc = encodeURIComponent;
 
 export const api = {
   login: (username: string, password: string) =>
@@ -103,4 +158,33 @@ export const api = {
   session: () => request<{ user: User | null }>("/auth/session"),
   logout: () => request("/auth/logout", { method: "POST" }),
   home: (type = "all") => request<{ sections: Shelf[] }>(`/catalog/home?type=${type}`),
+
+  search: (term: string, type: "all" | "album" | "song") => request<Item[]>(`/catalog/search?term=${enc(term)}&type=${type}`),
+  people: (q: string) => request<PersonResult[]>(`/profiles?q=${enc(q)}`),
+  item: (id: string) => request<Item>(`/catalog/items/${enc(id)}`),
+  tracks: (id: string) => request<{ tracks: Track[]; apple_url: string | null }>(`/catalog/items/${enc(id)}/tracks`),
+
+  itemReviews: (id: string, sort: "recent" | "popular" = "recent") => request<Review[]>(`/reviews/item/${enc(id)}?sort=${sort}`),
+  userReviews: (username: string) => request<Review[]>(`/reviews/user/${enc(username)}`),
+  submitReview: (item: Item, rating: number, body: string) =>
+    request<Review>("/reviews", {
+      method: "POST",
+      body: { item_id: item.item_id, item_type: item.item_type, title: item.title, artist: item.artist, artwork_url: item.artwork_url, rating, body },
+    }),
+  editReview: (id: number, rating: number, body: string) => request<Review>(`/reviews/${id}`, { method: "PUT", body: { rating, body } }),
+  deleteReview: (id: number) => request(`/reviews/${id}`, { method: "DELETE" }),
+  like: (id: number) => request<{ liked_by_me: boolean; like_count: number }>(`/reviews/${id}/like`, { method: "POST" }),
+  unlike: (id: number) => request<{ liked_by_me: boolean; like_count: number }>(`/reviews/${id}/like`, { method: "DELETE" }),
+
+  profile: (username: string) => request<Profile>(`/profiles/${enc(username)}`),
+  follow: (username: string) => request<Profile>(`/profiles/${enc(username)}/follow`, { method: "POST" }),
+  unfollow: (username: string) => request<Profile>(`/profiles/${enc(username)}/follow`, { method: "DELETE" }),
+  addFriend: (username: string) => request<{ status: Profile["friendship"] }>(`/friends/${enc(username)}`, { method: "POST" }),
+  removeFriend: (username: string) => request<{ status: Profile["friendship"] }>(`/friends/${enc(username)}`, { method: "DELETE" }),
+
+  recordListen: (track: Track) =>
+    request("/activity/listens", {
+      method: "POST",
+      body: { item_id: track.item_id, item_type: "song", title: track.title, artist: track.artist, album_title: track.album_title, artwork_url: track.artwork_url },
+    }),
 };
