@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { Disc3, LogOut, Server } from "lucide-react";
+import { Disc3, LogOut } from "lucide-react";
 import { useAuth } from "@/auth.jsx";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -30,14 +30,6 @@ export default function TopBar() {
             Admin
           </Badge>
         )}
-        <Badge
-          variant="secondary"
-          className="hidden sm:inline-flex"
-          title="This build handles each request directly: services call each other and respond when all work is done"
-        >
-          <Server data-icon="inline-start" />
-          Client-Server
-        </Badge>
 
         <nav className="ml-6 hidden items-center gap-1 md:flex" aria-label="Main">
           {navItems.map(({ to, label, Icon, end }) => (
