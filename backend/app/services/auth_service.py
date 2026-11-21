@@ -9,6 +9,9 @@ from app import config, security, totp
 from app.passwords import BreachChecker
 from app.db import Database, IntegrityError, utc_now
 from app.security import (
+    APP_CLIENT_HEADER,
+    APP_IDLE_SECONDS,
+    APP_TOKEN_TTL_SECONDS,
     SESSION_COOKIE,
     SESSION_TTL_SECONDS,
     CurrentUser,
@@ -201,26 +204,35 @@ class AuthService(Service):
         return {"id": user.id, "username": user.username, "is_admin": user.is_admin}
 
     def _start_session(self, conn, user: CurrentUser, request: Request, response: Response) -> dict:
+        # The mobile app identifies itself with a header; its login lasts much longer (see security.py) and
+        # it names the device itself ("iPhone 15 - iOS 18"), since its user agent says little.
+        app = request.headers.get(APP_CLIENT_HEADER) == "app"
         session_id = new_session_id()
         now = utc_now()
+        device = (
+            (request.headers.get("x-replayd-device") or "Replayd app").strip()[:60]
+            if app else describe_device(request.headers.get("user-agent"))
+        )
         conn.execute(
-            "INSERT INTO sessions (id_hash, user_id, created_at, expires_at, device, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (hash_session_id(session_id), user.id, now, time.time() + SESSION_TTL_SECONDS,
-             describe_device(request.headers.get("user-agent")), now),
+            "INSERT INTO sessions (id_hash, user_id, created_at, expires_at, device, last_seen_at, client) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (hash_session_id(session_id), user.id, now,
+             time.time() + (APP_IDLE_SECONDS if app else SESSION_TTL_SECONDS), device, now, "app" if app else "web"),
         )
         # Expired sessions are cleaned up whenever someone logs in.
         conn.execute("DELETE FROM sessions WHERE expires_at < ?", (time.time(),))
-        token = self.auth.signer.issue_session(session_id)
-        response.set_cookie(
-            SESSION_COOKIE,
-            token,
-            max_age=SESSION_TTL_SECONDS,
-            httponly=True,  # page scripts can't read it
-            samesite="lax",  # not sent with requests from other sites' forms
-            # Only sent over HTTPS once deployed. Behind a proxy the scheme comes from X-Forwarded-Proto.
-            secure=config.IS_PRODUCTION or request.url.scheme == "https",
-            path="/",
-        )
+        token = self.auth.signer.issue_session(session_id, APP_TOKEN_TTL_SECONDS if app else SESSION_TTL_SECONDS)
+        if not app:  # the app keeps its token in the phone's secure storage instead of a cookie
+            response.set_cookie(
+                SESSION_COOKIE,
+                token,
+                max_age=SESSION_TTL_SECONDS,
+                httponly=True,  # page scripts can't read it
+                samesite="lax",  # not sent with requests from other sites' forms
+                # Only sent over HTTPS once deployed. Behind a proxy the scheme comes from X-Forwarded-Proto.
+                secure=config.IS_PRODUCTION or request.url.scheme == "https",
+                path="/",
+            )
         # The token is also returned for API clients; the web app relies on the cookie.
         return {"token": token, "user": self._public(user)}
 

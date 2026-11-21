@@ -28,6 +28,10 @@ PBKDF2_ITERATIONS = 600_000
 LEGACY_ITERATIONS = 200_000  # hashes stored as "salt$digest" before the round count was recorded
 SESSION_COOKIE = "replayd_session"
 SESSION_TTL_SECONDS = 7 * 24 * 3600
+# The mobile app stays logged in like other apps: its login lasts while it's used at least every 60 days.
+APP_IDLE_SECONDS = 60 * 24 * 3600
+APP_TOKEN_TTL_SECONDS = 400 * 24 * 3600  # the signed token's own limit; the server-side session decides sooner
+APP_CLIENT_HEADER = "x-replayd-client"  # "app" from the mobile app
 CSRF_HEADER = "x-requested-with"
 CSRF_VALUE = "replayd"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -140,8 +144,8 @@ class TokenSigner:
         except (ValueError, KeyError, TypeError):
             return None
 
-    def issue_session(self, session_id: str) -> str:
-        return self.sign_claims({"sid": session_id}, SESSION_TTL_SECONDS)
+    def issue_session(self, session_id: str, ttl_seconds: int = SESSION_TTL_SECONDS) -> str:
+        return self.sign_claims({"sid": session_id}, ttl_seconds)
 
     def session_id(self, token: str) -> str | None:
         claims = self.read_claims(token)
@@ -176,22 +180,29 @@ class AuthGuard:
         id_hash = hash_session_id(session_id)
         with self.db.read() as conn:
             row = conn.execute(
-                "SELECT u.id, u.username, u.is_admin, s.last_seen_at FROM sessions s JOIN users u ON u.id = s.user_id "
+                "SELECT u.id, u.username, u.is_admin, s.last_seen_at, s.client FROM sessions s JOIN users u ON u.id = s.user_id "
                 "WHERE s.id_hash = ? AND s.expires_at > ? AND u.suspended_at IS NULL",
                 (id_hash, time.time()),
             ).fetchone()
         if row is None:
             return None
-        self._touch(id_hash, row["last_seen_at"])
+        self._touch(id_hash, row["last_seen_at"], row["client"] == "app")
         return CurrentUser(id=row["id"], username=row["username"], is_admin=bool(row["is_admin"]))
 
-    def _touch(self, id_hash: str, last_seen_at: str | None) -> None:
-        """Record when a session was last used, at most every few minutes (not a write per request)."""
+    def _touch(self, id_hash: str, last_seen_at: str | None, app: bool = False) -> None:
+        """Record when a session was last used, at most every few minutes (not a write per request). App
+        sessions also slide forward, so the app stays logged in while it's being used."""
         now = datetime.now(timezone.utc)
         if last_seen_at and (now - datetime.fromisoformat(last_seen_at)).total_seconds() < LAST_SEEN_EVERY_SECONDS:
             return
         with self.db.connect() as conn:
-            conn.execute("UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?", (now.isoformat(), id_hash))
+            if app:
+                conn.execute(
+                    "UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id_hash = ?",
+                    (now.isoformat(), time.time() + APP_IDLE_SECONDS, id_hash),
+                )
+            else:
+                conn.execute("UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?", (now.isoformat(), id_hash))
 
     def user_from_request(self, request: Request) -> CurrentUser | None:
         """The logged-in user, without enforcing anything (used for logging)."""
