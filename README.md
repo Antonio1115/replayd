@@ -18,7 +18,7 @@ builds, is in [Replayd-CS5319](https://github.com/Antonio1115/Replayd-CS5319).
 
 | Tool    | Version used | Download                              |
 | ------- | ------------ | ------------------------------------- |
-| Python  | 3.12         | https://www.python.org/downloads/     |
+| Python  | 3.15         | https://www.python.org/downloads/     |
 | Node.js | 22 (20+ ok)  | https://nodejs.org/en/download        |
 
 Backend: FastAPI, Uvicorn, httpx, PostgreSQL (psycopg) in deployment or SQLite (bundled with Python) locally. Frontend: React 18, React Router, Vite, Tailwind CSS 4, shadcn/ui (Radix), lucide-react icons.
@@ -373,7 +373,7 @@ accounts for moderation. The rule lives in `privacy.py` (`not_blocked_sql`), nex
 
 ### Docker
 
-The `Dockerfile` builds the frontend, then packages it with the server into one image (Python 3.12 slim,
+The `Dockerfile` builds the frontend, then packages it with the server into one image (Python 3.15 slim,
 running as a non-root user, with a health check on `/api/health`). The image sets `REPLAYD_ENV=production`,
 `HOST=0.0.0.0` and `FORWARDED_ALLOW_IPS=*`, so it must be reached only through the host's HTTPS proxy, and
 it needs `DATABASE_URL` and `REPLAYD_SECRET` to start.
