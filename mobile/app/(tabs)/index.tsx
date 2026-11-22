@@ -1,3 +1,5 @@
+import { Ionicons } from "@expo/vector-icons";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -27,6 +29,10 @@ export default function HomeScreen() {
   const [shelves, setShelves] = useState<ShelfData[] | null>(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [unread, setUnread] = useState(0);
+
+  // The bell's count: checked whenever Home comes back into view.
+  useFocusEffect(useCallback(() => { api.unreadNotifications().then((r) => setUnread(r.count)).catch(() => {}); }, []));
 
   const load = useCallback(async () => {
     setError("");
@@ -58,10 +64,20 @@ export default function HomeScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.primary} />}
         ListHeaderComponent={
           <View style={{ paddingHorizontal: 20, gap: 14 }}>
-            <Text style={{ fontSize: 28, fontWeight: "900", color: c.foreground, letterSpacing: -0.6 }}>
-              {greeting()}
-              {user && <Text style={{ color: c.primary }}>, {user.username}</Text>}
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+              <Text style={{ flex: 1, fontSize: 28, fontWeight: "900", color: c.foreground, letterSpacing: -0.6 }}>
+                {greeting()}
+                {user && <Text style={{ color: c.primary }}>, {user.username}</Text>}
+              </Text>
+              <Pressable onPress={() => router.push("/notifications")} hitSlop={10} accessibilityLabel={unread ? `Notifications, ${unread} unread` : "Notifications"} style={{ paddingTop: 6 }}>
+                <Ionicons name="notifications-outline" size={26} color={c.foreground} />
+                {unread > 0 && (
+                  <View style={{ position: "absolute", top: 2, right: -6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: c.brand2, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}>
+                    <Text style={{ color: "#fff", fontSize: 11, fontWeight: "800" }}>{unread > 9 ? "9+" : unread}</Text>
+                  </View>
+                )}
+              </Pressable>
+            </View>
             <View style={{ flexDirection: "row", gap: 8 }} accessibilityRole="radiogroup">
               {FILTERS.map((f) => {
                 const active = f.value === filter;

@@ -2,9 +2,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import Avatar from "@/components/Avatar";
 import { PLAYER_BAR_SPACE } from "@/components/PlayerBar";
+import ReportSheet from "@/components/ReportSheet";
 import ReviewCard from "@/components/ReviewCard";
 import { ErrorText } from "@/components/ui";
 import { api, type Profile, type Review } from "@/lib/api";
@@ -31,6 +32,8 @@ export default function ProfileView({ username, header }: { username: string; he
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
@@ -59,6 +62,19 @@ export default function ProfileView({ username, header }: { username: string; he
     }
   }
 
+  function confirmBlock() {
+    const message = `Block ${username}? You won't see each other's profiles, reviews or activity, and you'll stop following and being friends. They won't be told.`;
+    const go = () => act(() => api.block(username));
+    if (Platform.OS === "web") {
+      if (globalThis.confirm?.(message)) go();
+    } else {
+      Alert.alert(`Block ${username}?`, message.slice(message.indexOf("?") + 2), [
+        { text: "Cancel", style: "cancel" },
+        { text: "Block", style: "destructive", onPress: go },
+      ]);
+    }
+  }
+
   if (error && !profile) return <View style={{ padding: 20 }}><ErrorText>{error}</ErrorText></View>;
   if (!profile) return <ActivityIndicator color={c.primary} style={{ marginTop: 40 }} />;
 
@@ -75,7 +91,28 @@ export default function ProfileView({ username, header }: { username: string; he
           <Text style={{ color: c.foreground, fontSize: 22, fontWeight: "900" }}>{profile.display_name || profile.username}</Text>
           <Text style={{ color: c.muted }}>@{profile.username}</Text>
         </View>
+        {!profile.is_me && (
+          <Pressable onPress={() => setMenu((m) => !m)} hitSlop={10} accessibilityLabel="More options">
+            <Ionicons name="ellipsis-horizontal" size={22} color={c.muted} />
+          </Pressable>
+        )}
       </View>
+      {menu && !profile.is_me && (
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <Pressable onPress={() => { setMenu(false); setReporting(true); }} style={[styles.button, { backgroundColor: c.secondary }]}>
+            <Ionicons name="flag-outline" size={16} color={c.secondaryForeground} />
+            <Text style={{ color: c.secondaryForeground, fontWeight: "700" }}>Report</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => { setMenu(false); profile.blocked ? act(() => api.unblock(username)) : confirmBlock(); }}
+            style={[styles.button, { backgroundColor: c.secondary }]}
+          >
+            <Ionicons name="ban" size={16} color={c.danger} />
+            <Text style={{ color: c.danger, fontWeight: "700" }}>{profile.blocked ? "Unblock" : "Block"}</Text>
+          </Pressable>
+        </View>
+      )}
+      {!profile.is_me && <ReportSheet target={{ target_type: "user", username }} what="account" visible={reporting} onClose={() => setReporting(false)} />}
       {!!profile.bio && <Text style={{ color: c.foreground, lineHeight: 20 }}>{profile.bio}</Text>}
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Stat value={profile.friends_count} label="Friends" />
@@ -103,13 +140,19 @@ export default function ProfileView({ username, header }: { username: string; he
           </Pressable>
         </View>
       )}
+      {profile.is_me && (
+        <Pressable onPress={() => router.push("/listen-later")} style={[styles.button, { backgroundColor: c.secondary, flex: 0 }]}>
+          <Ionicons name="bookmark-outline" size={16} color={c.secondaryForeground} />
+          <Text style={{ color: c.secondaryForeground, fontWeight: "700" }}>Listen Later</Text>
+        </Pressable>
+      )}
       {!!error && <ErrorText>{error}</ErrorText>}
 
       {!profile.can_view ? (
         <View style={{ alignItems: "center", gap: 8, paddingVertical: 30 }}>
           <Ionicons name={profile.blocked ? "ban" : "lock-closed"} size={32} color={c.primary} />
           <Text style={{ color: c.foreground, fontWeight: "800", fontSize: 16 }}>{profile.blocked ? "You blocked this account" : "This profile is private"}</Text>
-          <Text style={{ color: c.muted, textAlign: "center" }}>{profile.blocked ? "Unblock them on the website to see their profile." : "Add them as a friend to see their reviews and Top 4."}</Text>
+          <Text style={{ color: c.muted, textAlign: "center" }}>{profile.blocked ? "Unblock them from the … menu above to see their profile." : "Add them as a friend to see their reviews and Top 4."}</Text>
         </View>
       ) : (
         <>

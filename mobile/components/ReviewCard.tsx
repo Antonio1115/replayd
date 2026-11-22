@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Avatar from "@/components/Avatar";
+import ReportSheet from "@/components/ReportSheet";
 import { Stars } from "@/components/Stars";
 import { api, type Review } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -34,6 +35,7 @@ export default function ReviewCard({
   const c = useColors();
   const { user } = useAuth();
   const [likes, setLikes] = useState({ liked: review.liked_by_me, count: review.like_count });
+  const [reporting, setReporting] = useState(false);
   const mine = user?.username === review.username;
 
   async function toggleLike() {
@@ -94,6 +96,11 @@ export default function ReviewCard({
                 {likes.count > 0 && <Text style={{ color: likes.liked ? c.brand2 : c.muted, fontSize: 13 }}>{likes.count}</Text>}
               </Pressable>
             )}
+            {!mine && (
+              <Pressable onPress={() => setReporting(true)} hitSlop={8} accessibilityRole="button">
+                <Text style={{ color: c.muted, fontSize: 13 }}>Report</Text>
+              </Pressable>
+            )}
             {mine && onEdit && (
               <Pressable onPress={() => onEdit(review)} hitSlop={8}>
                 <Text style={{ color: c.primary, fontWeight: "600", fontSize: 13 }}>Edit</Text>
@@ -115,6 +122,7 @@ export default function ReviewCard({
           </View>
         </View>
       </View>
+      {!mine && <ReportSheet target={{ target_type: "review", review_id: review.id }} what="review" visible={reporting} onClose={() => setReporting(false)} />}
     </View>
   );
 }
