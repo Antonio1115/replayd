@@ -70,6 +70,9 @@ bio, privacy switches, blocked accounts, change password, two-factor, email, whe
 download your data, and **delete account**, which the App Store requires apps with sign-up to offer.
 Profile pictures, Top 4 editing and Last.fm are still website-only for now.
 
+Building the app for real phones, TestFlight and the stores (EAS), the store listing text and the privacy
+answers are in [`mobile/STORE.md`](mobile/STORE.md).
+
 #### Push notifications
 
 New follows, friend requests, accepted requests and likes are also sent as push notifications to the

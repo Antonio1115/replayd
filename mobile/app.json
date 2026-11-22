@@ -2,17 +2,23 @@
   "expo": {
     "name": "Replayd",
     "slug": "replayd",
+    "description": "Rate, review and share the music you love.",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "scheme": "replayd",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "app.replayd.mobile",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio"
-        ]
+        ],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -23,7 +29,10 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.replayd.mobile"
+      "package": "app.replayd.mobile",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -46,9 +55,22 @@
         {
           "color": "#6D3BE8"
         }
-      ]
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#F4F2F8",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#130F1A"
+          }
+        }
+      ],
+      "expo-asset"
     ],
-    "scheme": "replayd",
     "experiments": {
       "typedRoutes": false
     }
