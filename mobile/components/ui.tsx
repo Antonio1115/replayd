@@ -24,7 +24,7 @@ export function GhostButton({ title, onPress }: { title: string; onPress: () => 
   );
 }
 
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
   const c = useColors();
   return (
     <View style={{ gap: 6 }}>
@@ -35,7 +35,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
         autoCorrect={false}
         accessibilityLabel={label}
         {...props}
-        style={[styles.input, { backgroundColor: c.card, borderColor: c.border, color: c.foreground }]}
+        style={[styles.input, { backgroundColor: c.card, borderColor: c.border, color: c.foreground }, style]}
       />
     </View>
   );

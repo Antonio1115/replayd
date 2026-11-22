@@ -168,6 +168,12 @@ export type AppNotification = {
   review: { id: number; item_id: string; title: string } | null;
 };
 
+export type Privacy = { private_profile: boolean; share_listening: boolean; discoverable: boolean };
+export type TwoFactorStatus = { enabled: boolean; enabled_at: string | null; recovery_codes_left: number };
+export type LoginSession = { id: string; device: string; created_at: string; last_seen_at: string; current: boolean };
+export type EmailStatus = { email: string | null; verified: boolean; delivers: boolean };
+export type BlockedAccount = { user_id: number; username: string; display_name: string; avatar_url: string | null; created_at: string };
+
 const enc = encodeURIComponent;
 
 export const api = {
@@ -229,6 +235,27 @@ export const api = {
     request("/reports", { method: "POST", body: { ...target, reason, note } }),
   block: (username: string) => request(`/blocks/${enc(username)}`, { method: "POST" }),
   unblock: (username: string) => request(`/blocks/${enc(username)}`, { method: "DELETE" }),
+
+  // Settings
+  updateProfile: (display_name: string, bio: string, favorite_albums: Profile["favorite_albums"]) =>
+    request<Profile>("/profiles/me", { method: "PUT", body: { display_name, bio, favorite_albums } }),
+  privacy: () => request<Privacy>("/profiles/me/privacy"),
+  setPrivacy: (settings: Privacy) => request<Privacy>("/profiles/me/privacy", { method: "PUT", body: settings }),
+  changePassword: (current_password: string, new_password: string) =>
+    request<Session>("/auth/password", { method: "PUT", body: { current_password, new_password } }),
+  twoFactor: () => request<TwoFactorStatus>("/auth/2fa"),
+  startTwoFactor: () => request<{ secret: string; otpauth_uri: string }>("/auth/2fa/setup", { method: "POST" }),
+  enableTwoFactor: (code: string) => request<{ recovery_codes: string[] }>("/auth/2fa/enable", { method: "POST", body: { code } }),
+  disableTwoFactor: (password: string, code: string) => request("/auth/2fa/disable", { method: "POST", body: { password, code } }),
+  newRecoveryCodes: (code: string) => request<{ recovery_codes: string[] }>("/auth/2fa/recovery-codes", { method: "POST", body: { code } }),
+  sessions: () => request<LoginSession[]>("/auth/sessions"),
+  endSession: (id: string) => request(`/auth/sessions/${enc(id)}`, { method: "DELETE" }),
+  email: () => request<EmailStatus>("/account/email"),
+  setEmail: (email: string, password: string) => request<EmailStatus>("/account/email", { method: "PUT", body: { email, password } }),
+  resendEmail: () => request<EmailStatus>("/account/email/resend", { method: "POST" }),
+  blocked: () => request<BlockedAccount[]>("/blocks"),
+  exportData: () => request<unknown>("/account/export"),
+  deleteAccount: (password: string) => request("/account", { method: "DELETE", body: { password } }),
 
   recordListen: (track: Track) =>
     request("/activity/listens", {
