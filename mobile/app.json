@@ -40,6 +40,12 @@
           "enableBackgroundPlayback": true,
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#6D3BE8"
+        }
       ]
     ],
     "scheme": "replayd",

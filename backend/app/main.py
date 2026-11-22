@@ -16,6 +16,7 @@ from app.monitor import install_monitor
 from app.email import ConsoleMailer, ResendMailer
 from app.errors import client_error_routes, init_error_tracking
 from app.passwords import BreachChecker
+from app.push import PushSender
 from app.security import AuthGuard, TokenSigner
 from app.services.account_service import AccountService
 from app.services.activity_service import ActivityService
@@ -96,6 +97,7 @@ def create_app(
     admin: tuple[str, str] | None = None,
     breaches: BreachChecker | None = None,
     mailer=None,
+    push: PushSender | None = None,
 ) -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     if init_error_tracking():
@@ -122,7 +124,8 @@ def create_app(
     activity = ActivityService(db, auth, catalog=catalog)
     lastfm = lastfm or LastfmClient(config.LASTFM_API_KEY, config.LASTFM_SHARED_SECRET)
     lastfm_service = LastfmService(db, auth, client=lastfm, signer=auth.signer)
-    notifications = NotificationService(db, auth)
+    push = push or PushSender(enabled=config.PUSH_NOTIFICATIONS)
+    notifications = NotificationService(db, auth, push=push)
     profiles = ProfileService(db, auth, activity=activity, notifications=notifications)
     activity.profiles = profiles  # each calls the other: Top 4 activity, and the listening-sharing switch
     breaches = breaches or BreachChecker(enabled=config.CHECK_LEAKED_PASSWORDS)
@@ -168,6 +171,7 @@ def create_app(
         await itunes.close()
         await lastfm.close()
         breaches.close()
+        await push.close()
         db.close()
 
     docs = config.SHOW_API_DOCS  # off in production unless REPLAYD_API_DOCS=1
@@ -185,6 +189,7 @@ def create_app(
     # Admin-only log of recent API requests (the Server Monitor page).
     app.state.request_log = install_monitor(app, auth)
     app.state.db = db
+    app.state.notifications = notifications
     install_security_headers(app)
     app.add_middleware(GZipMiddleware, minimum_size=1000)  # JSON and built files, when the browser accepts it
     if config.CORS_ORIGINS:  # development: the Expo app in a browser; logins there use tokens, not cookies
