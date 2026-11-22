@@ -49,6 +49,9 @@ PUBLIC_URL = os.getenv("REPLAYD_PUBLIC_URL", "").rstrip("/")
 # browser (http://localhost:8081). The phone apps themselves don't need this.
 CORS_ORIGINS = [o.strip() for o in os.getenv("REPLAYD_CORS_ORIGINS", "").split(",") if o.strip()]
 
+# Push notifications to the mobile app (through Expo's push service). On by default.
+PUSH_NOTIFICATIONS = os.getenv("REPLAYD_PUSH_NOTIFICATIONS", "1").lower() not in ("0", "false", "no")
+
 # Error tracking (optional): a Sentry project's DSN. Errors only, no personal data.
 SENTRY_DSN = os.getenv("SENTRY_DSN", "")
 

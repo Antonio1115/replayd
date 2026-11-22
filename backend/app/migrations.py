@@ -132,6 +132,13 @@ MIGRATIONS: list[Migration] = [
            )""")),
     Migration("0011", "Sessions know whether they belong to the mobile app", lambda conn: conn.execute(
         "ALTER TABLE sessions ADD COLUMN client TEXT NOT NULL DEFAULT 'web'")),
+    Migration("0012", "Phones that get push notifications (owned by the Notification service)", lambda conn: conn.execute(
+        """CREATE TABLE push_devices (
+               token      TEXT PRIMARY KEY,
+               user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+               platform   TEXT NOT NULL,
+               created_at TEXT NOT NULL
+           )""")),
 ]
 
 

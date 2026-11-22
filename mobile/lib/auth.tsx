@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, setSessionToken, tokenStore, type Session, type User } from "./api";
+import { registerForPush, unregisterForPush } from "./push";
 
 type LoginResult = { done: true } | { challenge: string };
 
@@ -26,8 +27,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (saved) {
           setSessionToken(saved);
           const { user: current } = await api.session();
-          if (current) setUser(current);
-          else {
+          if (current) {
+            setUser(current);
+            registerForPush();
+          } else {
             setSessionToken(null);
             await tokenStore.set(null);
           }
@@ -45,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSessionToken(session.token);
       await tokenStore.set(session.token);
       setUser(session.user);
+      registerForPush(); // asks for notification permission once, then registers this phone
     };
     return {
       user,
@@ -62,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await start(await api.register(username, password));
       },
       async logout() {
+        await unregisterForPush();
         await api.logout().catch(() => {});
         setSessionToken(null);
         await tokenStore.set(null);

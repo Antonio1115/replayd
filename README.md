@@ -65,6 +65,19 @@ the server). The app sends `X-Replayd-Client: app` when it logs in: those logins
 at least every 60 days, keep their token in the phone's secure storage instead of a cookie, and show the
 phone's name under Settings → Where you're logged in.
 
+#### Push notifications
+
+New follows, friend requests, accepted requests and likes are also sent as push notifications to the
+recipient's phones. The server queues each notification and sends it about 2 seconds later through
+Expo's push service (`app/push.py`), and only if it still exists then, so an undo sends nothing. Tokens
+Expo reports as dead are forgotten, and logging out of the app unregisters the phone.
+`REPLAYD_PUSH_NOTIFICATIONS=0` turns sending off.
+
+The app registers for pushes after login once it belongs to an Expo project: run `npx eas init` in
+`mobile/` (free Expo account), which adds the project ID to `app.json`. Real pushes then work in builds
+made with EAS (iOS also needs the Apple Developer account for push credentials). Expo Go on Android
+doesn't support pushes, so until then the app simply skips registering.
+
 ### Tests
 
 ```bash
