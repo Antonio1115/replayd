@@ -143,6 +143,31 @@ export type Profile = {
 };
 export type PersonResult = { user_id: number; username: string; display_name: string; avatar_url: string | null; followers_count: number };
 
+export type Person = { user_id: number; username: string; display_name: string; avatar_url: string | null };
+export type Activity = {
+  kind: "review" | "top4" | "listen" | "now_playing" | "scrobble";
+  id: number | string;
+  username: string;
+  avatar_url: string | null;
+  item_id: string | null;
+  item_type: "album" | "song";
+  title: string;
+  artist: string;
+  artwork_url: string | null;
+  rating: number | null;
+  body: string | null;
+  url?: string;
+  created_at: string;
+};
+export type AppNotification = {
+  id: number;
+  kind: "follow" | "friend_request" | "friend_accept" | "like";
+  created_at: string;
+  read: boolean;
+  actor: { username: string; display_name: string; avatar_url: string | null };
+  review: { id: number; item_id: string; title: string } | null;
+};
+
 const enc = encodeURIComponent;
 
 export const api = {
@@ -181,6 +206,29 @@ export const api = {
   unfollow: (username: string) => request<Profile>(`/profiles/${enc(username)}/follow`, { method: "DELETE" }),
   addFriend: (username: string) => request<{ status: Profile["friendship"] }>(`/friends/${enc(username)}`, { method: "POST" }),
   removeFriend: (username: string) => request<{ status: Profile["friendship"] }>(`/friends/${enc(username)}`, { method: "DELETE" }),
+
+  friends: () => request<Person[]>("/friends"),
+  friendRequests: () => request<{ incoming: Person[]; outgoing: Person[] }>("/friends/requests"),
+  friendActivity: () => request<Activity[]>("/friends/activity"),
+  acceptFriend: (username: string) => request(`/friends/${enc(username)}/accept`, { method: "POST" }),
+
+  notifications: () => request<AppNotification[]>("/notifications"),
+  unreadNotifications: () => request<{ count: number }>("/notifications/unread-count"),
+  markNotificationsRead: () => request("/notifications/read", { method: "POST" }),
+
+  listenLater: () => request<Item[]>("/library/listen-later"),
+  isListenLater: (id: string) => request<{ saved: boolean }>(`/library/listen-later/${enc(id)}`),
+  saveListenLater: (item: Item) =>
+    request("/library/listen-later", {
+      method: "POST",
+      body: { item_id: item.item_id, item_type: item.item_type, title: item.title, artist: item.artist, artwork_url: item.artwork_url },
+    }),
+  unsaveListenLater: (id: string) => request(`/library/listen-later/${enc(id)}`, { method: "DELETE" }),
+
+  report: (target: { target_type: "review"; review_id: number } | { target_type: "user"; username: string }, reason: string, note: string) =>
+    request("/reports", { method: "POST", body: { ...target, reason, note } }),
+  block: (username: string) => request(`/blocks/${enc(username)}`, { method: "POST" }),
+  unblock: (username: string) => request(`/blocks/${enc(username)}`, { method: "DELETE" }),
 
   recordListen: (track: Track) =>
     request("/activity/listens", {

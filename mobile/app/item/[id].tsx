@@ -32,6 +32,7 @@ export default function ItemScreen() {
   const [body, setBody] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [saved, setSaved] = useState(false); // on your listen-later list
 
   const loadReviews = useCallback((order: "recent" | "popular") => api.itemReviews(id, order).then(setReviews), [id]);
 
@@ -42,7 +43,18 @@ export default function ItemScreen() {
     api.item(id).then(setItem).catch((err) => setError(err.message));
     api.tracks(id).then((t) => { setTracks(t.tracks); setAppleUrl(t.apple_url); }).catch(() => setTracks([]));
     loadReviews("recent").catch(() => {});
+    api.isListenLater(id).then((r) => setSaved(r.saved)).catch(() => {});
   }, [id, loadReviews]);
+
+  async function toggleSaved() {
+    if (!item) return;
+    setSaved(!saved);
+    try {
+      await (saved ? api.unsaveListenLater(id) : api.saveListenLater(item));
+    } catch {
+      setSaved(saved);
+    }
+  }
 
   const playable = (tracks ?? []).filter((t) => t.preview_url);
   const thisPlaying = player.isSource(id) && player.playing;
@@ -70,6 +82,7 @@ export default function ItemScreen() {
       } else {
         const created = await api.submitReview(item, rating, body);
         setReviews((list) => [created, ...list]);
+        setSaved(false); // reviewing takes it off your listen-later list
       }
       setEditing(null);
       setRating(0);
@@ -124,6 +137,9 @@ export default function ItemScreen() {
                 )}
                 <Pressable onPress={() => Linking.openURL(`https://open.spotify.com/search/${encodeURIComponent(`${item.title} ${item.artist}`)}`)} style={{ padding: 8 }}>
                   <Text style={{ color: c.foreground, fontWeight: "600" }}>Spotify</Text>
+                </Pressable>
+                <Pressable onPress={toggleSaved} hitSlop={8} accessibilityRole="button" accessibilityLabel={saved ? "Saved to Listen Later" : "Listen later"} accessibilityState={{ selected: saved }} style={{ padding: 8 }}>
+                  <Ionicons name={saved ? "bookmark" : "bookmark-outline"} size={20} color={saved ? c.primary : c.foreground} />
                 </Pressable>
               </View>
             </View>

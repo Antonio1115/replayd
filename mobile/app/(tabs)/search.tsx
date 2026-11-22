@@ -60,7 +60,7 @@ export default function SearchScreen() {
     };
   }, [term, kind]);
 
-  const empty = term.trim() && !busy && !error && (kind === "people" ? people.length === 0 : items.length === 0);
+  const empty = !!term.trim() && !busy && !error && (kind === "people" ? people.length === 0 : items.length === 0);
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
