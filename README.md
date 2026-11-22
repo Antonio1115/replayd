@@ -65,6 +65,11 @@ the server). The app sends `X-Replayd-Client: app` when it logs in: those logins
 at least every 60 days, keep their token in the phone's secure storage instead of a cookie, and show the
 phone's name under Settings → Where you're logged in.
 
+The app's Settings (gear on the Profile tab) has the same account controls as the website: edit name and
+bio, privacy switches, blocked accounts, change password, two-factor, email, where you're logged in,
+download your data, and **delete account**, which the App Store requires apps with sign-up to offer.
+Profile pictures, Top 4 editing and Last.fm are still website-only for now.
+
 #### Push notifications
 
 New follows, friend requests, accepted requests and likes are also sent as push notifications to the

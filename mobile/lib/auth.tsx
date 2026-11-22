@@ -11,6 +11,10 @@ type Auth = {
   loginTwoFactor: (challenge: string, code: string) => Promise<void>;
   register: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** After a password change: the server ended every session and gave this phone a new one. */
+  replaceSession: (session: Session) => Promise<void>;
+  /** After deleting the account: the server already ended the session, so just forget it here. */
+  forget: () => Promise<void>;
 };
 
 const AuthContext = createContext<Auth | null>(null);
@@ -68,6 +72,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async logout() {
         await unregisterForPush();
         await api.logout().catch(() => {});
+        setSessionToken(null);
+        await tokenStore.set(null);
+        setUser(null);
+      },
+      async replaceSession(session) {
+        setSessionToken(session.token);
+        await tokenStore.set(session.token);
+      },
+      async forget() {
         setSessionToken(null);
         await tokenStore.set(null);
         setUser(null);
