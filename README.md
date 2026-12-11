@@ -50,7 +50,7 @@ both talk to.
 
 ## Running it locally
 
-You need **Python 3.15** (3.12+ should work) and **Node.js 22** (20+ ok).
+You need **Python 3.15** and **Node.js 22** (20+ ok).
 
 **Website and server:**
 
@@ -89,8 +89,8 @@ cd backend
 .venv/Scripts/python -m pytest
 ```
 
-The suite covers the full request flows end to end with fakes for every outside service (iTunes, Last.fm,
-Expo push, Have I Been Pwned), so it needs no network. To run it on PostgreSQL, set
+The suite covers the full request flows end to end. Outside services (iTunes, Last.fm, Expo push, Have I
+Been Pwned) are faked or switched off, so it needs no network. To run it on PostgreSQL, set
 `REPLAYD_TEST_DATABASE_URL` to a database the tests may write to; each test gets its own schema.
 
 ## Optional features and configuration
@@ -143,7 +143,7 @@ as it returns, and a failure partway rolls everything back.
 | Last.fm | `lastfm_links` | Last.fm API |
 | Notification | `notifications`, `push_devices` | Expo push service |
 | Library | `listen_later` | |
-| Email | `user_emails`, email tokens | Resend |
+| Email | `user_emails`, `email_tokens` | Resend |
 | Blocks, Moderation, Account | `blocks`; `reports`, `moderation_actions`; data export and deletion | Review, Auth, Profile, Catalog |
 
 **Example: posting a review.** `POST /api/reviews` opens a transaction in which the Review service makes
@@ -213,7 +213,7 @@ backend/
     data/             bundled catalog loaded on startup
   tests/
 frontend/src/
-  pages/              Home, Search, Album, Profile, Friends, Settings, Moderation, Monitor, …
+  pages/              Home, Search, Item (album/song), Profile, Edit Profile (settings), Friends, Moderation, …
   components/         review cards, player, settings cards, shadcn/ui components
 mobile/
   app/                screens (expo-router): tabs, album, profile, notifications, settings
