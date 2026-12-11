@@ -225,3 +225,8 @@ mobile/
 
 Music data, artwork and previews come from Apple's iTunes Search API and Apple Music charts; listening
 history from Last.fm. Replayd isn't affiliated with Apple, Spotify or Last.fm.
+
+## License
+
+[MIT](LICENSE). That covers the code; music data, artwork and previews belong to their owners and are
+subject to Apple's and Last.fm's terms.
